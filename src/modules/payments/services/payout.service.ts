@@ -237,43 +237,58 @@ export class PayoutService {
 
   private async transfer(payout: HeldPayoutDocument) {
     if (payout.status === 'TRANSFERRED') return this.publicPayout(payout);
-    if (!payout.payeeId) {
-      payout.status = 'PENDING';
-      payout.detail = 'This payment remains on the platform account because no provider or seller is linked to it.';
-      await payout.save();
+
+    const claimed = await this.payouts.findOneAndUpdate(
+      { _id: payout._id, status: { $in: ['HELD', 'PENDING'] } },
+      { $set: { status: 'TRANSFERRING', detail: 'Transfer in progress.' } },
+      { new: true },
+    ).exec();
+    if (!claimed) {
+      const latest = await this.payouts.findById(payout._id).exec();
+      if (latest) return this.publicPayout(latest);
       return this.publicPayout(payout);
     }
-    const method = await this.methods.findOne({ userId: payout.payeeId }).exec();
+
+    if (!claimed.payeeId) {
+      claimed.status = 'PENDING';
+      claimed.detail = 'This payment remains on the platform account because no provider or seller is linked to it.';
+      await claimed.save();
+      return this.publicPayout(claimed);
+    }
+    const method = await this.methods.findOne({ userId: claimed.payeeId }).exec();
     if (!method?.last4) {
-      payout.status = 'PENDING';
-      payout.detail = 'This payment remains on the platform account. Add a payout card on the profile before it can be transferred.';
-      await payout.save();
-      return this.publicPayout(payout);
+      claimed.status = 'PENDING';
+      claimed.detail = 'This payment remains on the platform account. Add a payout card on the profile before it can be transferred.';
+      await claimed.save();
+      return this.publicPayout(claimed);
     }
     if (!method.stripeAccountId) {
-      payout.status = 'PENDING';
-      payout.detail = clip(method.detail || `The card ending ${method.last4} is saved with Stripe, but the payout account is not ready.`);
-      await payout.save();
-      return this.publicPayout(payout);
+      claimed.status = 'PENDING';
+      claimed.detail = clip(method.detail || `The card ending ${method.last4} is saved with Stripe, but the payout account is not ready.`);
+      await claimed.save();
+      return this.publicPayout(claimed);
     }
     try {
-      const transfer = await this.client().transfers.create({
-        amount: Math.round(readMoney(payout.amount) * 100),
-        currency: (payout.currency || 'CHF').toLowerCase(),
-        destination: method.stripeAccountId,
-        metadata: { payoutId: payout._id.toString(), sourceType: payout.sourceType, sourceId: payout.sourceId.toString() },
-      });
-      payout.status = 'TRANSFERRED';
-      payout.stripeTransferId = transfer.id;
-      payout.releasedAt = new Date();
-      payout.detail = `Transferred to the ${method.brand || 'card'} ending ${method.last4}.`;
+      const transfer = await this.client().transfers.create(
+        {
+          amount: Math.round(readMoney(claimed.amount) * 100),
+          currency: (claimed.currency || 'CHF').toLowerCase(),
+          destination: method.stripeAccountId,
+          metadata: { payoutId: claimed._id.toString(), sourceType: claimed.sourceType, sourceId: claimed.sourceId.toString() },
+        },
+        { idempotencyKey: `payout-${claimed._id.toString()}` },
+      );
+      claimed.status = 'TRANSFERRED';
+      claimed.stripeTransferId = transfer.id;
+      claimed.releasedAt = new Date();
+      claimed.detail = `Transferred to the ${method.brand || 'card'} ending ${method.last4}.`;
     } catch (error) {
-      payout.status = 'PENDING';
-      payout.detail = `The payment remains on the platform account. Stripe could not transfer it to the card ending ${method.last4}: ${this.errorText(error)}`;
-      this.logger.warn(`Payout ${payout._id.toString()} stayed pending.`);
+      claimed.status = 'PENDING';
+      claimed.detail = `The payment remains on the platform account. Stripe could not transfer it to the card ending ${method.last4}: ${this.errorText(error)}`;
+      this.logger.warn(`Payout ${claimed._id.toString()} stayed pending.`);
     }
-    await payout.save();
-    return this.publicPayout(payout);
+    await claimed.save();
+    return this.publicPayout(claimed);
   }
 
   private async listFor(userId: Types.ObjectId) {
@@ -319,7 +334,7 @@ export class PayoutService {
   }
 
   private frontendUrl() {
-    return (this.config.get<string>('FRONTEND_URL') || 'http://localhost:3001').replace(/\/$/, '');
+    return (this.config.get<string>('FRONTEND_URL') || 'https://odaboo.ch').replace(/\/$/, '');
   }
 
   private clientIp(value?: string) {

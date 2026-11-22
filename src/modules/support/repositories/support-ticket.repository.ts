@@ -6,7 +6,7 @@ import { BaseRepository } from '../../../common/repositories/base.repository';
 import { SupportTicket, SupportTicketDocument } from '../schemas/support-ticket.schema';
 
 type SupportMessageInput = {
-  senderId?: string;
+  senderId?: string | Types.ObjectId;
   senderRole: 'user' | 'admin' | 'guest';
   senderName?: string;
   message: string;

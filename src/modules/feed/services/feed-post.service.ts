@@ -1,4 +1,4 @@
-import { BadRequestException, Injectable, Logger, OnModuleInit } from '@nestjs/common';
+import { BadRequestException, ForbiddenException, Injectable, Logger, NotFoundException, OnModuleInit } from '@nestjs/common';
 import { Types } from 'mongoose';
 import { PaginationQueryDto } from '../../../common/dto/pagination-query.dto';
 import { RawPayloadDto } from '../../../common/dto/raw-payload.dto';
@@ -45,8 +45,12 @@ export class FeedPostService implements OnModuleInit {
     return this.repository.findByIdWithAuthor(id);
   }
 
-  update(id: string, dto: RawPayloadDto) {
-    return this.repository.updateOne({ _id: id }, { $set: dto.payload ?? {} });
+  async update(id: string, dto: RawPayloadDto, authorization?: string) {
+    await this.assertAuthorOrAdmin(id, authorization);
+    const changes = { ...(dto.payload ?? {}) };
+    delete changes.userId;
+    delete changes.authorName;
+    return this.repository.updateOne({ _id: id }, { $set: changes });
   }
 
   async toggleReaction(id: string, authorization?: string) {
@@ -80,8 +84,17 @@ export class FeedPostService implements OnModuleInit {
     return this.repository.findByIdWithAuthor(id);
   }
 
-  remove(id: string) {
+  async remove(id: string, authorization?: string) {
+    await this.assertAuthorOrAdmin(id, authorization);
     return this.repository.deleteOne({ _id: id });
+  }
+
+  private async assertAuthorOrAdmin(id: string, authorization?: string) {
+    const user = await this.auth.requireUser(authorization);
+    const post = await this.repository.findOne({ _id: id });
+    if (!post) throw new NotFoundException('Feed post not found.');
+    if (this.auth.isAdminUser(user) || post.userId?.toString() === user._id.toString()) return user;
+    throw new ForbiddenException('Only the author or an administrator can change this post.');
   }
 
   private async currentAuthor(authorization?: string) {

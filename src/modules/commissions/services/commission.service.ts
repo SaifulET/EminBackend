@@ -4,24 +4,32 @@ import { CommissionDocument } from '../schemas/commission.schema';
 import { CreateCommissionDto } from '../dto/create-commission.dto';
 import { UpdateCommissionDto } from '../dto/update-commission.dto';
 import { CommissionRepository } from '../repositories/commission.repository';
+import { AuthService } from '../../auth/auth.service';
 
 @Injectable()
 export class CommissionService {
-  constructor(private readonly repository: CommissionRepository) {}
+  constructor(
+    private readonly repository: CommissionRepository,
+    private readonly auth: AuthService,
+  ) {}
 
-  create(dto: CreateCommissionDto) {
+  async create(dto: CreateCommissionDto, authorization?: string) {
+    await this.auth.requireAdmin(authorization);
     return this.repository.createOne(dto.payload ?? (dto as unknown as Partial<CommissionDocument>));
   }
 
-  findAll(query: PaginationQueryDto) {
+  async findAll(query: PaginationQueryDto, authorization?: string) {
+    await this.auth.requireAdmin(authorization);
     return this.repository.paginate({}, query);
   }
 
-  findOne(id: string) {
+  async findOne(id: string, authorization?: string) {
+    await this.auth.requireAdmin(authorization);
     return this.repository.findOne({ _id: id });
   }
 
-  update(id: string, dto: UpdateCommissionDto) {
+  async update(id: string, dto: UpdateCommissionDto, authorization?: string) {
+    await this.auth.requireAdmin(authorization);
     return this.repository.updateOne({ _id: id }, { $set: dto.payload ?? dto });
   }
 

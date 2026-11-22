@@ -15,13 +15,13 @@ export class ProductController {
   }
 
   @Get()
-  findAll(@Query() query: PaginationQueryDto) {
-    return this.service.findAll(query);
+  findAll(@Query() query: PaginationQueryDto, @Headers('authorization') authorization?: string) {
+    return this.service.findAll(query, authorization);
   }
 
   @Get(':id')
-  findOne(@Param('id', ParseObjectIdPipe) id: string) {
-    return this.service.findOne(id);
+  findOne(@Param('id', ParseObjectIdPipe) id: string, @Headers('authorization') authorization?: string) {
+    return this.service.findOne(id, authorization);
   }
 
   @Patch(':id')

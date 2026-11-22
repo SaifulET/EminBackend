@@ -144,7 +144,11 @@ export class AuthService implements OnModuleInit {
     return { message: 'Verification code has been sent if the account exists.', email };
   }
 
-  async testEmail(dto: EmailDto) {
+  async testEmail(dto: EmailDto, authorization?: string) {
+    const nodeEnv = (this.config.get<string>('NODE_ENV') || '').toLowerCase();
+    if (nodeEnv === 'production') {
+      await this.requireAdmin(authorization);
+    }
     const otp = this.createOtp();
     await this.sendOtpEmail(dto.email.toLowerCase().trim(), 'Emin SMTP test', otp, 'test');
     return { message: 'Test email sent.', email: dto.email.toLowerCase().trim() };
@@ -252,7 +256,7 @@ export class AuthService implements OnModuleInit {
         email: user.email,
         jti: randomUUID(),
       },
-      this.config.get<string>('JWT_SECRET') ?? 'change-me',
+      this.jwtSecret(),
       { expiresIn },
     );
   }
@@ -264,7 +268,7 @@ export class AuthService implements OnModuleInit {
     }
 
     try {
-      const payload = jwt.verify(token, this.config.get<string>('JWT_SECRET') ?? 'change-me') as JwtPayload;
+      const payload = jwt.verify(token, this.jwtSecret()) as JwtPayload;
       if (this.revokedTokenIds.has(payload.jti)) {
         throw new UnauthorizedException('Token has been logged out.');
       }
@@ -273,6 +277,18 @@ export class AuthService implements OnModuleInit {
       if (error instanceof UnauthorizedException) throw error;
       throw new UnauthorizedException('Invalid or expired token.');
     }
+  }
+
+  private jwtSecret() {
+    const secret = this.config.get<string>('JWT_SECRET');
+    const nodeEnv = (this.config.get<string>('NODE_ENV') || '').toLowerCase();
+    if (!secret || secret === 'change-me') {
+      if (nodeEnv === 'production') {
+        throw new ServiceUnavailableException('JWT_SECRET must be configured in production.');
+      }
+      return 'change-me';
+    }
+    return secret;
   }
 
   async sendEmail(
@@ -362,12 +378,12 @@ export class AuthService implements OnModuleInit {
   }
 
   private async isValidOtp(otp: string, otpHash?: string, expiresAt?: Date) {
-    const normalizedOtp = otp.replace(/\D/g, '').slice(0, 4);
+    const normalizedOtp = otp.replace(/\D/g, '').slice(0, 6);
     return Boolean(otpHash && expiresAt && expiresAt.getTime() >= Date.now() && (await bcrypt.compare(normalizedOtp, otpHash)));
   }
 
   private createOtp() {
-    return randomInt(1000, 10000).toString();
+    return randomInt(100000, 1000000).toString();
   }
 
   private otpExpiry() {

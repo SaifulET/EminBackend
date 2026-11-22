@@ -1,4 +1,4 @@
-import { Injectable, Logger, NotFoundException } from '@nestjs/common';
+import { ForbiddenException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model, Types } from 'mongoose';
 import { PaginationQueryDto } from '../../../common/dto/pagination-query.dto';
@@ -40,23 +40,31 @@ export class InvoiceService {
     @InjectModel(UserSubscription.name) private readonly subscriptions: Model<UserSubscriptionDocument>,
   ) {}
 
-  create(dto: RawPayloadDto) {
+  async create(dto: RawPayloadDto, authorization?: string) {
+    await this.auth.requireAdmin(authorization);
     return this.repository.createOne(dto.payload ?? {});
   }
 
-  findAll(query: PaginationQueryDto) {
-    return this.repository.paginate({}, query);
+  async findAll(query: PaginationQueryDto, authorization?: string) {
+    const user = await this.auth.requireUser(authorization);
+    if (this.auth.isAdminUser(user)) {
+      return this.repository.paginate({}, query);
+    }
+    return this.repository.paginate({ userId: user._id }, query);
   }
 
-  findOne(id: string) {
-    return this.repository.findOne({ _id: id });
+  async findOne(id: string, authorization?: string) {
+    const invoice = await this.assertInvoiceAccess(id, authorization);
+    return invoice;
   }
 
-  update(id: string, dto: RawPayloadDto) {
+  async update(id: string, dto: RawPayloadDto, authorization?: string) {
+    await this.auth.requireAdmin(authorization);
     return this.repository.updateOne({ _id: id }, { $set: dto.payload ?? {} });
   }
 
-  remove(id: string) {
+  async remove(id: string, authorization?: string) {
+    await this.auth.requireAdmin(authorization);
     return this.repository.deleteOne({ _id: id });
   }
 
@@ -80,11 +88,20 @@ export class InvoiceService {
     return { invoice, emailed };
   }
 
-  async download(id: string) {
-    const invoice = await this.repository.findOne({ _id: id });
-    if (!invoice) throw new NotFoundException('Invoice not found.');
+  async download(id: string, authorization?: string) {
+    const invoice = await this.assertInvoiceAccess(id, authorization);
     const file = await this.render(invoice);
     return { ...file, invoiceNumber: invoice.invoiceNumber };
+  }
+
+  private async assertInvoiceAccess(id: string, authorization?: string) {
+    const user = await this.auth.requireUser(authorization);
+    const invoice = await this.repository.findOne({ _id: id });
+    if (!invoice) throw new NotFoundException('Invoice not found.');
+    if (!this.auth.isAdminUser(user) && invoice.userId?.toString() !== user._id.toString()) {
+      throw new ForbiddenException('You can only access your own invoices.');
+    }
+    return invoice;
   }
 
   private async emailInvoice(invoice: InvoiceDocument) {

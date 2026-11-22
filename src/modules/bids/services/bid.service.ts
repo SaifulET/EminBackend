@@ -5,6 +5,7 @@ import { PaginationQueryDto } from '../../../common/dto/pagination-query.dto';
 import { TransactionHelper } from '../../../infrastructure/database/transaction.helper';
 import { toDecimal128 } from '../../../common/utils/money.util';
 import { BidStatus, BidType } from '../../../common/enums/domain.enums';
+import { AuthService } from '../../auth/auth.service';
 import { Auction, AuctionDocument } from '../../auctions/schemas/auction.schema';
 import { BidDocument } from '../schemas/bid.schema';
 import { CreateBidDto } from '../dto/create-bid.dto';
@@ -17,6 +18,7 @@ export class BidService {
     private readonly repository: BidRepository,
     @InjectModel(Auction.name) private readonly auctions: Model<AuctionDocument>,
     private readonly tx: TransactionHelper,
+    private readonly auth: AuthService,
   ) {}
 
   create(dto: CreateBidDto) {
@@ -39,7 +41,9 @@ export class BidService {
     throw new MethodNotAllowedException('Bid records cannot be deleted.');
   }
 
-  async placeBid(auctionId: string, bidderId: string, amount: string) {
+  async placeBid(auctionId: string, amount: string, authorization?: string) {
+    const bidder = await this.auth.requireUser(authorization);
+    const bidderId = bidder._id.toString();
     return this.tx.withTransaction(async (session) => {
       const bid = await this.repository.createOne({
         auctionId: new Types.ObjectId(auctionId),

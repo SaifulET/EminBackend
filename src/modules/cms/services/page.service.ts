@@ -1,6 +1,7 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { PaginationQueryDto } from '../../../common/dto/pagination-query.dto';
 import { PageStatus } from '../../../common/enums/domain.enums';
+import { AuthService } from '../../auth/auth.service';
 import { PageDocument } from '../schemas/page.schema';
 import { CreatePageDto } from '../dto/create-page.dto';
 import { UpdatePageDto } from '../dto/update-page.dto';
@@ -8,18 +9,32 @@ import { PageRepository } from '../repositories/page.repository';
 
 @Injectable()
 export class PageService {
-  constructor(private readonly repository: PageRepository) {}
+  constructor(
+    private readonly repository: PageRepository,
+    private readonly auth: AuthService,
+  ) {}
 
-  create(dto: CreatePageDto) {
+  async create(dto: CreatePageDto, authorization?: string) {
+    await this.auth.requireAdmin(authorization);
     return this.repository.createOne(dto.payload ?? (dto as unknown as Partial<PageDocument>));
   }
 
-  findAll(query: PaginationQueryDto) {
-    return this.repository.paginate({}, query);
+  async findAll(query: PaginationQueryDto, authorization?: string) {
+    const actor = authorization ? await this.auth.requireUser(authorization).catch(() => null) : null;
+    if (actor && this.auth.isAdminUser(actor)) {
+      return this.repository.paginate({}, query);
+    }
+    return this.repository.paginate({ status: PageStatus.PUBLISHED }, query);
   }
 
-  findOne(id: string) {
-    return this.repository.findOne({ _id: id });
+  async findOne(id: string, authorization?: string) {
+    const page = await this.repository.findOne({ _id: id });
+    if (!page) throw new NotFoundException('Page not found.');
+    const actor = authorization ? await this.auth.requireUser(authorization).catch(() => null) : null;
+    if (page.status !== PageStatus.PUBLISHED && !(actor && this.auth.isAdminUser(actor))) {
+      throw new NotFoundException('Page not found.');
+    }
+    return page;
   }
 
   async findPublishedBySlug(slug: string) {
@@ -28,11 +43,13 @@ export class PageService {
     return page;
   }
 
-  update(id: string, dto: UpdatePageDto) {
+  async update(id: string, dto: UpdatePageDto, authorization?: string) {
+    await this.auth.requireAdmin(authorization);
     return this.repository.updateOne({ _id: id }, { $set: dto.payload ?? dto });
   }
 
-  remove(id: string) {
+  async remove(id: string, authorization?: string) {
+    await this.auth.requireAdmin(authorization);
     return this.repository.deleteOne({ _id: id });
   }
 }

@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { MongooseModule } from '@nestjs/mongoose';
+import { AuthModule } from '../auth/auth.module';
 import { Bid, BidSchema } from './schemas/bid.schema';
 import { BidRepository } from './repositories/bid.repository';
 import { BidService } from './services/bid.service';
@@ -13,7 +14,14 @@ import { TransactionHelper } from '../../infrastructure/database/transaction.hel
 import { Auction, AuctionSchema } from '../auctions/schemas/auction.schema';
 
 @Module({
-  imports: [MongooseModule.forFeature([{ name: Bid.name, schema: BidSchema }, { name: AutoBid.name, schema: AutoBidSchema }, { name: Auction.name, schema: AuctionSchema }])],
+  imports: [
+    AuthModule,
+    MongooseModule.forFeature([
+      { name: Bid.name, schema: BidSchema },
+      { name: AutoBid.name, schema: AutoBidSchema },
+      { name: Auction.name, schema: AuctionSchema },
+    ]),
+  ],
   controllers: [BidController, AutoBidController, BiddingController],
   providers: [BidRepository, BidService, AutoBidRepository, AutoBidService, TransactionHelper],
   exports: [MongooseModule, BidRepository, BidService, AutoBidRepository, AutoBidService],

@@ -1,4 +1,4 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { Types } from 'mongoose';
 import { TicketPriority, TicketStatus } from '../../../common/enums/domain.enums';
 import { PaginationQueryDto } from '../../../common/dto/pagination-query.dto';
@@ -6,7 +6,6 @@ import { AuthService } from '../../auth/auth.service';
 import { ConversationGateway } from '../../conversations/gateways/conversation.gateway';
 import { SupportTicketDocument } from '../schemas/support-ticket.schema';
 import { CreateSupportTicketDto } from '../dto/create-support-ticket.dto';
-import { MineTicketsQueryDto } from '../dto/mine-tickets-query.dto';
 import { OpenHelpTicketDto } from '../dto/open-help-ticket.dto';
 import { ReplySupportMessageDto } from '../dto/reply-support-message.dto';
 import { UpdateSupportTicketDto } from '../dto/update-support-ticket.dto';
@@ -23,33 +22,45 @@ export class SupportTicketService {
     private readonly gateway: ConversationGateway,
   ) {}
 
-  create(dto: CreateSupportTicketDto) {
+  async create(dto: CreateSupportTicketDto, authorization?: string) {
+    await this.authService.requireAdmin(authorization);
     return this.repository.createOne(dto.payload ?? (dto as unknown as Partial<SupportTicketDocument>));
   }
 
-  findAll(query: PaginationQueryDto) {
+  async findAll(query: PaginationQueryDto, authorization?: string) {
+    await this.authService.requireAdmin(authorization);
     return this.repository.paginate({}, query);
   }
 
-  findMine(userId: MineTicketsQueryDto['userId']) {
-    return this.repository.findByUser(userId);
+  async findMine(authorization?: string) {
+    const user = await this.authService.requireUser(authorization);
+    return this.repository.findByUser(user._id.toString());
   }
 
-  findOne(id: string) {
-    return this.repository.findOne({ _id: id });
+  async findOne(id: string, authorization?: string) {
+    const ticket = await this.repository.findOne({ _id: id });
+    if (!ticket) throw new NotFoundException('Support ticket not found.');
+    const user = await this.authService.requireUser(authorization);
+    if (!this.authService.isAdminUser(user) && ticket.userId?.toString() !== user._id.toString()) {
+      throw new ForbiddenException('You can only view your own support tickets.');
+    }
+    return ticket;
   }
 
-  update(id: string, dto: UpdateSupportTicketDto) {
+  async update(id: string, dto: UpdateSupportTicketDto, authorization?: string) {
+    await this.authService.requireAdmin(authorization);
     return this.repository.updateOne({ _id: id }, { $set: dto.payload ?? dto });
   }
 
-  remove(id: string) {
+  async remove(id: string, authorization?: string) {
+    await this.authService.requireAdmin(authorization);
     return this.repository.deleteOne({ _id: id });
   }
 
-  async openHelp(dto: OpenHelpTicketDto) {
-    const userId = dto.userId?.trim();
-    const email = dto.email?.trim().toLowerCase();
+  async openHelp(dto: OpenHelpTicketDto, authorization?: string) {
+    const signedIn = authorization ? await this.authService.requireUser(authorization).catch(() => null) : null;
+    const userId = signedIn?._id.toString() || dto.userId?.trim();
+    const email = signedIn?.email || dto.email?.trim().toLowerCase();
     if (!userId && !email) {
       throw new BadRequestException('Sign in, or enter an email address so support can reply.');
     }
@@ -57,7 +68,11 @@ export class SupportTicketService {
       throw new BadRequestException('Sign in again before sending a help message.');
     }
 
-    const senderName = dto.name?.trim() || email || 'Customer';
+    const senderName =
+      (signedIn ? [signedIn.firstName, signedIn.lastName].filter(Boolean).join(' ').trim() : '') ||
+      dto.name?.trim() ||
+      email ||
+      'Customer';
     const ticket = await this.repository.createOne({
       ticketNumber: `SUP-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`.toUpperCase(),
       ...(userId ? { userId: new Types.ObjectId(userId) } : {}),
@@ -83,22 +98,27 @@ export class SupportTicketService {
     return ticket;
   }
 
-  async reply(id: string, dto: ReplySupportMessageDto) {
+  async reply(id: string, dto: ReplySupportMessageDto, authorization?: string) {
     const existing = await this.repository.findOne({ _id: id });
     if (!existing) throw new NotFoundException('Support ticket not found.');
 
+    const actor = await this.authService.requireUser(authorization);
+    const isAdmin = this.authService.isAdminUser(actor);
     const ownerId = existing.userId ? String(existing.userId) : '';
-    if (dto.senderRole === 'user' && (!ownerId || dto.senderId !== ownerId)) {
-      throw new BadRequestException('This conversation belongs to another account.');
+    if (!isAdmin && (!ownerId || actor._id.toString() !== ownerId)) {
+      throw new ForbiddenException('This conversation belongs to another account.');
     }
 
-    const senderName = dto.senderName?.trim() || (dto.senderRole === 'admin' ? 'Odaboo Support' : 'Customer');
-    const status = dto.senderRole === 'admin' ? TicketStatus.WAITING_FOR_CUSTOMER : TicketStatus.IN_PROGRESS;
+    const senderRole = isAdmin ? 'admin' : 'user';
+    const senderName =
+      [actor.firstName, actor.lastName].filter(Boolean).join(' ').trim() ||
+      (isAdmin ? 'Odaboo Support' : 'Customer');
+    const status = isAdmin ? TicketStatus.WAITING_FOR_CUSTOMER : TicketStatus.IN_PROGRESS;
     const updated = await this.repository.appendMessage(
       id,
       {
-        ...(dto.senderId && Types.ObjectId.isValid(dto.senderId) ? { senderId: dto.senderId } : {}),
-        senderRole: dto.senderRole,
+        senderId: actor._id,
+        senderRole,
         senderName,
         message: dto.message.trim(),
         attachments: [],
@@ -120,7 +140,7 @@ export class SupportTicketService {
 
     const guestEmail = !plain.userId ? plain.guestEmail : undefined;
     let emailSent = false;
-    if (dto.senderRole === 'admin' && guestEmail) {
+    if (isAdmin && guestEmail) {
       emailSent = await this.emailGuest(guestEmail, plain.ticketNumber, plain.subject, senderName, dto.message.trim());
     }
 

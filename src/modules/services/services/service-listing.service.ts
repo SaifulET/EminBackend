@@ -57,6 +57,12 @@ export class ServiceListingService implements OnModuleInit {
   }
 
   async onModuleInit() {
+    const nodeEnv = (process.env.NODE_ENV || '').toLowerCase();
+    const allowSeed = process.env.SEED_HOMEPAGE_SERVICES === 'true' || nodeEnv === 'development' || nodeEnv === 'test';
+    if (!allowSeed) {
+      this.logger.log('Skipping homepage service seed outside development.');
+      return;
+    }
     for (const item of HOMEPAGE_SERVICES) {
       const existing = await this.repository.findOne({ title: item.title });
       if (existing) continue;
@@ -71,7 +77,7 @@ export class ServiceListingService implements OnModuleInit {
         status: 'ACTIVE',
         featured: item.featured,
         tags: [item.role],
-        metadata: { providers: item.providers },
+        metadata: { providers: item.providers, demo: true },
       });
     }
     this.logger.log('Homepage services are ready to be featured.');

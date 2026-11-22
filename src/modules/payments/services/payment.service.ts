@@ -4,24 +4,32 @@ import { PaymentDocument } from '../schemas/payment.schema';
 import { CreatePaymentDto } from '../dto/create-payment.dto';
 import { UpdatePaymentDto } from '../dto/update-payment.dto';
 import { PaymentRepository } from '../repositories/payment.repository';
+import { AuthService } from '../../auth/auth.service';
 
 @Injectable()
 export class PaymentService {
-  constructor(private readonly repository: PaymentRepository) {}
+  constructor(
+    private readonly repository: PaymentRepository,
+    private readonly auth: AuthService,
+  ) {}
 
-  create(dto: CreatePaymentDto) {
+  async create(dto: CreatePaymentDto, authorization?: string) {
+    await this.auth.requireAdmin(authorization);
     return this.repository.createOne(dto.payload ?? (dto as unknown as Partial<PaymentDocument>));
   }
 
-  findAll(query: PaginationQueryDto) {
+  async findAll(query: PaginationQueryDto, authorization?: string) {
+    await this.auth.requireAdmin(authorization);
     return this.repository.paginate({}, query);
   }
 
-  findOne(id: string) {
+  async findOne(id: string, authorization?: string) {
+    await this.auth.requireAdmin(authorization);
     return this.repository.findOne({ _id: id });
   }
 
-  update(id: string, dto: UpdatePaymentDto) {
+  async update(id: string, dto: UpdatePaymentDto, authorization?: string) {
+    await this.auth.requireAdmin(authorization);
     return this.repository.updateOne({ _id: id }, { $set: dto.payload ?? dto });
   }
 

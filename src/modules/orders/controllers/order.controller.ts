@@ -15,18 +15,22 @@ export class OrderController {
   }
 
   @Get()
-  findAll(@Query() query: PaginationQueryDto) {
-    return this.service.findAll(query);
+  findAll(@Query() query: PaginationQueryDto, @Headers('authorization') authorization?: string) {
+    return this.service.findAll(query, authorization);
   }
 
   @Get(':id')
-  findOne(@Param('id', ParseObjectIdPipe) id: string) {
-    return this.service.findOne(id);
+  findOne(@Param('id', ParseObjectIdPipe) id: string, @Headers('authorization') authorization?: string) {
+    return this.service.findOne(id, authorization);
   }
 
   @Patch(':id')
-  update(@Param('id', ParseObjectIdPipe) id: string, @Body() dto: UpdateOrderDto) {
-    return this.service.update(id, dto);
+  update(
+    @Param('id', ParseObjectIdPipe) id: string,
+    @Body() dto: UpdateOrderDto,
+    @Headers('authorization') authorization?: string,
+  ) {
+    return this.service.update(id, dto, authorization);
   }
 
   @Delete(':id')

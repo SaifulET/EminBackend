@@ -1,4 +1,4 @@
-import { Body, Controller, Delete, Get, Param, Patch, Post, Query } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Headers, Param, Patch, Post, Query } from '@nestjs/common';
 import { PaginationQueryDto } from '../../../common/dto/pagination-query.dto';
 import { ParseObjectIdPipe } from '../../../common/pipes/parse-object-id.pipe';
 import { CreateWalletTransactionDto } from '../dto/create-wallet-transaction.dto';
@@ -15,13 +15,13 @@ export class WalletTransactionController {
   }
 
   @Get()
-  findAll(@Query() query: PaginationQueryDto) {
-    return this.service.findAll(query);
+  findAll(@Query() query: PaginationQueryDto, @Headers('authorization') authorization?: string) {
+    return this.service.findAll(query, authorization);
   }
 
   @Get(':id')
-  findOne(@Param('id', ParseObjectIdPipe) id: string) {
-    return this.service.findOne(id);
+  findOne(@Param('id', ParseObjectIdPipe) id: string, @Headers('authorization') authorization?: string) {
+    return this.service.findOne(id, authorization);
   }
 
   @Patch(':id')

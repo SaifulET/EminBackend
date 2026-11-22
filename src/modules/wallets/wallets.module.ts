@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { MongooseModule } from '@nestjs/mongoose';
+import { AuthModule } from '../auth/auth.module';
 import { Wallet, WalletSchema } from './schemas/wallet.schema';
 import { WalletRepository } from './repositories/wallet.repository';
 import { WalletService } from './services/wallet.service';
@@ -10,7 +11,13 @@ import { WalletTransactionService } from './services/wallet-transaction.service'
 import { WalletTransactionController } from './controllers/wallet-transaction.controller';
 
 @Module({
-  imports: [MongooseModule.forFeature([{ name: Wallet.name, schema: WalletSchema }, { name: WalletTransaction.name, schema: WalletTransactionSchema }])],
+  imports: [
+    AuthModule,
+    MongooseModule.forFeature([
+      { name: Wallet.name, schema: WalletSchema },
+      { name: WalletTransaction.name, schema: WalletTransactionSchema },
+    ]),
+  ],
   controllers: [WalletController, WalletTransactionController],
   providers: [WalletRepository, WalletService, WalletTransactionRepository, WalletTransactionService],
   exports: [MongooseModule, WalletRepository, WalletService, WalletTransactionRepository, WalletTransactionService],

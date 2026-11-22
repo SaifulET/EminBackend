@@ -3,7 +3,7 @@ import { ConfigService } from '@nestjs/config';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model, Types } from 'mongoose';
 import Stripe from 'stripe';
-import { OrderStatus, PaymentStatus, ProductStatus } from '../../../common/enums/domain.enums';
+import { ApprovalStatus, OrderStatus, PaymentStatus, ProductStatus } from '../../../common/enums/domain.enums';
 import { AuthService } from '../../auth/auth.service';
 import { Booking, BookingDocument } from '../../bookings/schemas/booking.schema';
 import { Order, OrderDocument } from '../../orders/schemas/order.schema';
@@ -84,7 +84,7 @@ export class StripeCheckoutService {
   async confirm(sessionId: string) {
     if (!sessionId) throw new BadRequestException('Missing Stripe session.');
     const session = await this.client().checkout.sessions.retrieve(sessionId);
-    if (session.payment_status !== 'paid' && session.status !== 'complete') {
+    if (session.payment_status !== 'paid') {
       return { status: 'PENDING', purpose: session.metadata?.purpose };
     }
     return this.fulfill(sessionId);
@@ -103,21 +103,38 @@ export class StripeCheckoutService {
   }
 
   private async fulfill(sessionId: string) {
-    const checkout = await this.checkouts.findOne({ stripeSessionId: sessionId }).exec();
-    if (!checkout) throw new NotFoundException('Checkout was not found.');
-    if (checkout.status === 'PAID' && checkout.result) return checkout.result;
+    const existing = await this.checkouts.findOne({ stripeSessionId: sessionId }).exec();
+    if (!existing) throw new NotFoundException('Checkout was not found.');
+    if (existing.status === 'PAID' && existing.result) return existing.result;
 
-    const result = checkout.purpose === 'SUBSCRIPTION'
-      ? await this.activateSubscription(checkout.userId, checkout.payload, checkout.amount, sessionId)
-      : checkout.purpose === 'MARKETPLACE'
-        ? await this.recordOrder(checkout.userId, checkout.payload, checkout.amount, sessionId)
-        : await this.recordBooking(checkout.userId, checkout.payload, checkout.amount, sessionId);
+    const claimed = await this.checkouts.findOneAndUpdate(
+      { stripeSessionId: sessionId, status: 'PENDING' },
+      { $set: { status: 'PROCESSING' } },
+      { new: true },
+    ).exec();
+    if (!claimed) {
+      const again = await this.checkouts.findOne({ stripeSessionId: sessionId }).exec();
+      if (again?.status === 'PAID' && again.result) return again.result;
+      throw new BadRequestException('Checkout fulfillment is already in progress.');
+    }
 
-    checkout.status = 'PAID';
-    checkout.paidAt = new Date();
-    checkout.result = result;
-    await checkout.save();
-    return result;
+    try {
+      const result = claimed.purpose === 'SUBSCRIPTION'
+        ? await this.activateSubscription(claimed.userId, claimed.payload, claimed.amount, sessionId)
+        : claimed.purpose === 'MARKETPLACE'
+          ? await this.recordOrder(claimed.userId, claimed.payload, claimed.amount, sessionId)
+          : await this.recordBooking(claimed.userId, claimed.payload, claimed.amount, sessionId);
+
+      claimed.status = 'PAID';
+      claimed.paidAt = new Date();
+      claimed.result = result;
+      await claimed.save();
+      return result;
+    } catch (error) {
+      claimed.status = 'PENDING';
+      await claimed.save();
+      throw error;
+    }
   }
 
   private async prepare(dto: CheckoutDto) {
@@ -137,10 +154,12 @@ export class StripeCheckoutService {
       if (!dto.shipping) throw new BadRequestException('A delivery address is required.');
       const product = await this.products.findById(dto.productId).exec();
       if (!product || product.deletedAt || product.status === ProductStatus.SOLD) throw new NotFoundException('This product is not available.');
+      if (product.approvalStatus !== ApprovalStatus.APPROVED) {
+        throw new BadRequestException('This product is not available for purchase yet.');
+      }
       const listed = readMoney(product.buyNowPrice ?? product.price);
-      const offered = dto.amount && dto.amount > 0 && dto.amount <= listed ? dto.amount : listed;
       return {
-        amount: offered,
+        amount: listed,
         title: product.title,
         payload: {
           productId: product._id.toString(),
@@ -207,6 +226,19 @@ export class StripeCheckoutService {
   private async recordOrder(userId: Types.ObjectId, payload: Record<string, unknown>, amount: number, sessionId: string) {
     const shipping = payload.shipping as CheckoutDto['shipping'];
     const listed = Number(payload.listed) || amount;
+    const claimedProduct = await this.products.findOneAndUpdate(
+      {
+        _id: payload.productId,
+        deletedAt: { $exists: false },
+        status: { $ne: ProductStatus.SOLD },
+        approvalStatus: ApprovalStatus.APPROVED,
+      },
+      { $set: { status: ProductStatus.SOLD, quantity: 0 } },
+      { new: true },
+    ).exec();
+    if (!claimedProduct) {
+      throw new BadRequestException('This product was already sold or is no longer available.');
+    }
     const order = await this.orders.create({
       orderNumber: `ORD-${Date.now()}`,
       buyerId: userId,
@@ -233,8 +265,7 @@ export class StripeCheckoutService {
       paymentStatus: PaymentStatus.PAID,
       orderStatus: OrderStatus.CONFIRMED,
     });
-    await this.products.updateOne({ _id: payload.productId }, { $set: { status: ProductStatus.SOLD, quantity: 0 } }).exec();
-    const product = await this.products.findById(payload.productId).exec();
+    const product = claimedProduct;
     await this.holdPayout({
       payeeId: product?.sellerUserId,
       role: 'seller',
@@ -326,6 +357,6 @@ export class StripeCheckoutService {
   }
 
   private frontendUrl() {
-    return (this.config.get<string>('FRONTEND_URL') || 'http://localhost:3002').replace(/\/$/, '');
+    return (this.config.get<string>('FRONTEND_URL') || 'https://odaboo.ch').replace(/\/$/, '');
   }
 }

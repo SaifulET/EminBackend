@@ -57,8 +57,8 @@ export class AuthController {
   }
 
   @Post('test-email')
-  testEmail(@Body() dto: EmailDto) {
-    return this.service.testEmail(dto);
+  testEmail(@Body() dto: EmailDto, @Headers('authorization') authorization?: string) {
+    return this.service.testEmail(dto, authorization);
   }
 
   @Post('verify-otp')

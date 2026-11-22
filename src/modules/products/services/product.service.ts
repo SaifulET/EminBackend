@@ -31,8 +31,18 @@ export class ProductService {
     return this.repository.createOne(normalized as Partial<ProductDocument>);
   }
 
-  async findAll(query: PaginationQueryDto & { sellerId?: string; sellerUserId?: string; sellerEmail?: string }) {
+  async findAll(
+    query: PaginationQueryDto & { sellerId?: string; sellerUserId?: string; sellerEmail?: string },
+    authorization?: string,
+  ) {
     const filter: Record<string, unknown> = { deletedAt: { $exists: false } };
+    const actor = authorization ? await this.auth.requireUser(authorization).catch(() => null) : null;
+    const isAdmin = actor ? this.auth.isAdminUser(actor) : false;
+    const scopedToOwnSeller =
+      Boolean(actor) &&
+      !isAdmin &&
+      ((query.sellerUserId && query.sellerUserId === actor!._id.toString()) ||
+        (query.sellerEmail && query.sellerEmail.trim().toLowerCase() === actor!.email.toLowerCase()));
 
     if (query.sellerId && Types.ObjectId.isValid(query.sellerId)) {
       filter.sellerId = new Types.ObjectId(query.sellerId);
@@ -48,11 +58,32 @@ export class ProductService {
       filter.sellerEmail = String(query.sellerEmail).trim().toLowerCase();
     }
 
-    return this.repository.paginate(filter, query);
+    if (!isAdmin && !scopedToOwnSeller) {
+      filter.approvalStatus = ApprovalStatus.APPROVED;
+      filter.status = { $in: [ProductStatus.ACTIVE, ProductStatus.SOLD] };
+    }
+
+    const page = await this.repository.paginate(filter, query);
+    if (isAdmin || scopedToOwnSeller) return page;
+    return {
+      ...page,
+      items: page.items.map((item) => this.publicProduct(item)),
+    };
   }
 
-  findOne(id: string) {
-    return this.repository.findOne({ _id: id });
+  async findOne(id: string, authorization?: string) {
+    const product = await this.repository.findOne({ _id: id, deletedAt: { $exists: false } });
+    if (!product) throw new NotFoundException('Product not found.');
+    const actor = authorization ? await this.auth.requireUser(authorization).catch(() => null) : null;
+    const isOwner = actor && product.sellerUserId?.toString() === actor._id.toString();
+    const isAdmin = actor ? this.auth.isAdminUser(actor) : false;
+    if (!isAdmin && !isOwner) {
+      if (product.approvalStatus !== ApprovalStatus.APPROVED) {
+        throw new NotFoundException('Product not found.');
+      }
+      return this.publicProduct(product);
+    }
+    return product;
   }
 
   async update(id: string, dto: UpdateProductDto, authorization?: string) {
@@ -103,13 +134,21 @@ export class ProductService {
       listingType: payload.listingType || ListingType.BUY_NOW,
       currency: payload.currency || 'CHF',
       quantity: Number(payload.quantity ?? 1),
-      status: payload.status || ProductStatus.ACTIVE,
-      approvalStatus: payload.approvalStatus || ApprovalStatus.APPROVED,
+      status: ProductStatus.ACTIVE,
+      approvalStatus: ApprovalStatus.PENDING,
       category: categoryName,
       sellerName: payload.sellerName || seller.displayName,
       sellerEmail: payload.sellerEmail ? String(payload.sellerEmail).trim().toLowerCase() : undefined,
       publishedAt: payload.publishedAt || new Date(),
     };
+  }
+
+  private publicProduct(product: ProductDocument | Record<string, unknown>) {
+    const plain = typeof (product as ProductDocument).toObject === 'function'
+      ? (product as ProductDocument).toObject()
+      : { ...product };
+    delete (plain as { minNegotiablePrice?: unknown }).minNegotiablePrice;
+    return plain;
   }
 
   private async resolveSeller(payload: Record<string, unknown>) {

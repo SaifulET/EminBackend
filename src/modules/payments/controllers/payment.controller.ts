@@ -1,4 +1,4 @@
-import { Body, Controller, Delete, Get, Param, Patch, Post, Query } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Headers, Param, Patch, Post, Query } from '@nestjs/common';
 import { PaginationQueryDto } from '../../../common/dto/pagination-query.dto';
 import { ParseObjectIdPipe } from '../../../common/pipes/parse-object-id.pipe';
 import { CreatePaymentDto } from '../dto/create-payment.dto';
@@ -10,23 +10,27 @@ export class PaymentController {
   constructor(private readonly service: PaymentService) {}
 
   @Post()
-  create(@Body() dto: CreatePaymentDto) {
-    return this.service.create(dto);
+  create(@Body() dto: CreatePaymentDto, @Headers('authorization') authorization?: string) {
+    return this.service.create(dto, authorization);
   }
 
   @Get()
-  findAll(@Query() query: PaginationQueryDto) {
-    return this.service.findAll(query);
+  findAll(@Query() query: PaginationQueryDto, @Headers('authorization') authorization?: string) {
+    return this.service.findAll(query, authorization);
   }
 
   @Get(':id')
-  findOne(@Param('id', ParseObjectIdPipe) id: string) {
-    return this.service.findOne(id);
+  findOne(@Param('id', ParseObjectIdPipe) id: string, @Headers('authorization') authorization?: string) {
+    return this.service.findOne(id, authorization);
   }
 
   @Patch(':id')
-  update(@Param('id', ParseObjectIdPipe) id: string, @Body() dto: UpdatePaymentDto) {
-    return this.service.update(id, dto);
+  update(
+    @Param('id', ParseObjectIdPipe) id: string,
+    @Body() dto: UpdatePaymentDto,
+    @Headers('authorization') authorization?: string,
+  ) {
+    return this.service.update(id, dto, authorization);
   }
 
   @Delete(':id')

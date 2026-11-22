@@ -1,0 +1,15 @@
+node_modules
+dist
+coverage
+.git
+.gitignore
+.env
+.env.*
+!.env.example
+*.md
+test
+tools
+docs
+npm-debug.log*
+Dockerfile
+.dockerignore

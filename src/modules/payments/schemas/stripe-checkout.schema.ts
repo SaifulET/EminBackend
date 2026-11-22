@@ -9,7 +9,7 @@ export class StripeCheckout {
   @Prop({ required: true, enum: ['SUBSCRIPTION', 'MARKETPLACE', 'SERVICE'] }) purpose: 'SUBSCRIPTION' | 'MARKETPLACE' | 'SERVICE';
   @Prop({ required: true, min: 0 }) amount: number;
   @Prop({ default: 'CHF' }) currency: string;
-  @Prop({ enum: ['PENDING', 'PAID', 'FAILED'], default: 'PENDING', index: true }) status: 'PENDING' | 'PAID' | 'FAILED';
+  @Prop({ enum: ['PENDING', 'PROCESSING', 'PAID', 'FAILED'], default: 'PENDING', index: true }) status: 'PENDING' | 'PROCESSING' | 'PAID' | 'FAILED';
   @Prop({ unique: true, sparse: true }) stripeSessionId?: string;
   @Prop({ type: MongooseSchema.Types.Mixed, required: true }) payload: Record<string, unknown>;
   @Prop({ type: MongooseSchema.Types.Mixed }) result?: Record<string, unknown>;

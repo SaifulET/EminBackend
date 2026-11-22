@@ -1,4 +1,4 @@
-import { IsIn, IsMongoId, IsOptional, IsString, MaxLength, MinLength } from 'class-validator';
+import { IsOptional, IsString, MaxLength, MinLength } from 'class-validator';
 
 export class ReplySupportMessageDto {
   @IsString()
@@ -6,11 +6,13 @@ export class ReplySupportMessageDto {
   @MaxLength(2000)
   message: string;
 
-  @IsIn(['user', 'admin'])
-  senderRole: 'user' | 'admin';
+  /** Ignored server-side; kept optional for older clients. */
+  @IsOptional()
+  @IsString()
+  senderRole?: string;
 
   @IsOptional()
-  @IsMongoId()
+  @IsString()
   senderId?: string;
 
   @IsOptional()

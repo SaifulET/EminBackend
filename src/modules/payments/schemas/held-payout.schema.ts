@@ -12,7 +12,7 @@ export class HeldPayout {
   @Prop() title?: string;
   @Prop({ type: MongooseSchema.Types.Decimal128, required: true }) amount: Types.Decimal128;
   @Prop({ default: 'CHF' }) currency: string;
-  @Prop({ enum: ['HELD', 'TRANSFERRED', 'PENDING'], default: 'HELD', index: true }) status: string;
+  @Prop({ enum: ['HELD', 'TRANSFERRING', 'TRANSFERRED', 'PENDING'], default: 'HELD', index: true }) status: string;
   @Prop() detail?: string;
   @Prop() stripeTransferId?: string;
   @Prop() releasedAt?: Date;

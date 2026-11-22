@@ -4,24 +4,32 @@ import { RefundDocument } from '../schemas/refund.schema';
 import { CreateRefundDto } from '../dto/create-refund.dto';
 import { UpdateRefundDto } from '../dto/update-refund.dto';
 import { RefundRepository } from '../repositories/refund.repository';
+import { AuthService } from '../../auth/auth.service';
 
 @Injectable()
 export class RefundService {
-  constructor(private readonly repository: RefundRepository) {}
+  constructor(
+    private readonly repository: RefundRepository,
+    private readonly auth: AuthService,
+  ) {}
 
-  create(dto: CreateRefundDto) {
+  async create(dto: CreateRefundDto, authorization?: string) {
+    await this.auth.requireAdmin(authorization);
     return this.repository.createOne(dto.payload ?? (dto as unknown as Partial<RefundDocument>));
   }
 
-  findAll(query: PaginationQueryDto) {
+  async findAll(query: PaginationQueryDto, authorization?: string) {
+    await this.auth.requireAdmin(authorization);
     return this.repository.paginate({}, query);
   }
 
-  findOne(id: string) {
+  async findOne(id: string, authorization?: string) {
+    await this.auth.requireAdmin(authorization);
     return this.repository.findOne({ _id: id });
   }
 
-  update(id: string, dto: UpdateRefundDto) {
+  async update(id: string, dto: UpdateRefundDto, authorization?: string) {
+    await this.auth.requireAdmin(authorization);
     return this.repository.updateOne({ _id: id }, { $set: dto.payload ?? dto });
   }
 

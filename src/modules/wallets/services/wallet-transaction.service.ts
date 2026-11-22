@@ -1,23 +1,28 @@
 import { Injectable, MethodNotAllowedException } from '@nestjs/common';
 import { PaginationQueryDto } from '../../../common/dto/pagination-query.dto';
-import { WalletTransactionDocument } from '../schemas/wallet-transaction.schema';
 import { CreateWalletTransactionDto } from '../dto/create-wallet-transaction.dto';
 import { UpdateWalletTransactionDto } from '../dto/update-wallet-transaction.dto';
 import { WalletTransactionRepository } from '../repositories/wallet-transaction.repository';
+import { AuthService } from '../../auth/auth.service';
 
 @Injectable()
 export class WalletTransactionService {
-  constructor(private readonly repository: WalletTransactionRepository) {}
+  constructor(
+    private readonly repository: WalletTransactionRepository,
+    private readonly auth: AuthService,
+  ) {}
 
   create(_dto: CreateWalletTransactionDto): never {
     throw new MethodNotAllowedException('WalletTransaction records are system-managed.');
   }
 
-  findAll(query: PaginationQueryDto) {
+  async findAll(query: PaginationQueryDto, authorization?: string) {
+    await this.auth.requireAdmin(authorization);
     return this.repository.paginate({}, query);
   }
 
-  findOne(id: string) {
+  async findOne(id: string, authorization?: string) {
+    await this.auth.requireAdmin(authorization);
     return this.repository.findOne({ _id: id });
   }
 

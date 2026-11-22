@@ -4,24 +4,32 @@ import { WithdrawalDocument } from '../schemas/withdrawal.schema';
 import { CreateWithdrawalDto } from '../dto/create-withdrawal.dto';
 import { UpdateWithdrawalDto } from '../dto/update-withdrawal.dto';
 import { WithdrawalRepository } from '../repositories/withdrawal.repository';
+import { AuthService } from '../../auth/auth.service';
 
 @Injectable()
 export class WithdrawalService {
-  constructor(private readonly repository: WithdrawalRepository) {}
+  constructor(
+    private readonly repository: WithdrawalRepository,
+    private readonly auth: AuthService,
+  ) {}
 
-  create(dto: CreateWithdrawalDto) {
+  async create(dto: CreateWithdrawalDto, authorization?: string) {
+    await this.auth.requireAdmin(authorization);
     return this.repository.createOne(dto.payload ?? (dto as unknown as Partial<WithdrawalDocument>));
   }
 
-  findAll(query: PaginationQueryDto) {
+  async findAll(query: PaginationQueryDto, authorization?: string) {
+    await this.auth.requireAdmin(authorization);
     return this.repository.paginate({}, query);
   }
 
-  findOne(id: string) {
+  async findOne(id: string, authorization?: string) {
+    await this.auth.requireAdmin(authorization);
     return this.repository.findOne({ _id: id });
   }
 
-  update(id: string, dto: UpdateWithdrawalDto) {
+  async update(id: string, dto: UpdateWithdrawalDto, authorization?: string) {
+    await this.auth.requireAdmin(authorization);
     return this.repository.updateOne({ _id: id }, { $set: dto.payload ?? dto });
   }
 

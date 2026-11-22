@@ -4,28 +4,37 @@ import { RoleDocument } from '../schemas/role.schema';
 import { CreateRoleDto } from '../dto/create-role.dto';
 import { UpdateRoleDto } from '../dto/update-role.dto';
 import { RoleRepository } from '../repositories/role.repository';
+import { AuthService } from '../../auth/auth.service';
 
 @Injectable()
 export class RoleService {
-  constructor(private readonly repository: RoleRepository) {}
+  constructor(
+    private readonly repository: RoleRepository,
+    private readonly auth: AuthService,
+  ) {}
 
-  create(dto: CreateRoleDto) {
+  async create(dto: CreateRoleDto, authorization?: string) {
+    await this.auth.requireAdmin(authorization);
     return this.repository.createOne(dto.payload ?? (dto as unknown as Partial<RoleDocument>));
   }
 
-  findAll(query: PaginationQueryDto) {
+  async findAll(query: PaginationQueryDto, authorization?: string) {
+    await this.auth.requireAdmin(authorization);
     return this.repository.paginate({}, query);
   }
 
-  findOne(id: string) {
+  async findOne(id: string, authorization?: string) {
+    await this.auth.requireAdmin(authorization);
     return this.repository.findOne({ _id: id });
   }
 
-  update(id: string, dto: UpdateRoleDto) {
+  async update(id: string, dto: UpdateRoleDto, authorization?: string) {
+    await this.auth.requireAdmin(authorization);
     return this.repository.updateOne({ _id: id }, { $set: dto.payload ?? dto });
   }
 
-  remove(id: string) {
+  async remove(id: string, authorization?: string) {
+    await this.auth.requireAdmin(authorization);
     return this.repository.deleteOne({ _id: id });
   }
 }
