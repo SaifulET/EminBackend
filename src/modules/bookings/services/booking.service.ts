@@ -67,9 +67,16 @@ export class BookingService {
     if (!existing) throw new NotFoundException('Booking not found.');
     const actor = await this.assertCanAccess(existing, authorization);
     const isAdmin = this.auth.isAdminUser(actor);
+    const actorId = actor._id.toString();
+    const isCustomer = existing.customerId?.toString() === actorId;
 
     const incoming = { ...(dto.payload ?? {}) };
     const changes: Record<string, unknown> = {};
+    const nextMetadata: Record<string, unknown> = {
+      ...((existing.metadata as Record<string, unknown>) ?? {}),
+    };
+    let metadataTouched = false;
+
     if (typeof incoming.status === 'string') {
       const status = incoming.status.toLowerCase();
       if (!ALLOWED_STATUS.has(status)) {
@@ -77,10 +84,53 @@ export class BookingService {
       }
       changes.status = status;
     }
+
+    // Provider counter-offer
+    if (incoming.counterOffer !== undefined && (!isCustomer || isAdmin)) {
+      const rawText =
+        typeof incoming.counterOffer === 'string'
+          ? incoming.counterOffer.trim()
+          : typeof incoming.counterOffer === 'object' && incoming.counterOffer !== null
+            ? String((incoming.counterOffer as Record<string, unknown>).text || '').trim()
+            : '';
+      if (rawText) {
+        nextMetadata.counterOffer = {
+          text: rawText,
+          status: 'PENDING',
+          proposedBy: actorId,
+          proposedAt: new Date().toISOString(),
+        };
+        metadataTouched = true;
+      }
+    }
+
+    // Customer accepts or declines the provider's counter-offer
+    if (typeof incoming.counterOfferDecision === 'string' && (isCustomer || isAdmin)) {
+      const decision = incoming.counterOfferDecision.toUpperCase();
+      if (decision === 'ACCEPTED' || decision === 'REJECTED') {
+        const currentOffer =
+          nextMetadata.counterOffer && typeof nextMetadata.counterOffer === 'object'
+            ? (nextMetadata.counterOffer as Record<string, unknown>)
+            : null;
+        if (currentOffer) {
+          nextMetadata.counterOffer = {
+            ...currentOffer,
+            status: decision,
+            decidedAt: new Date().toISOString(),
+          };
+          metadataTouched = true;
+          changes.status = decision === 'ACCEPTED' ? 'confirmed' : 'cancelled';
+        }
+      }
+    }
+
+    if (metadataTouched) {
+      changes.metadata = nextMetadata;
+    }
+
     if (isAdmin) {
       for (const [key, value] of Object.entries(incoming)) {
-        if (key === 'status') continue;
-        if (['customerId', 'providerId', 'amount', 'currency'].includes(key)) continue;
+        if (['status', 'counterOffer', 'counterOfferDecision', 'customerId', 'providerId', 'amount', 'currency'].includes(key)) continue;
         changes[key] = value;
       }
     }

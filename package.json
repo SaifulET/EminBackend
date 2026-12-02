@@ -3,10 +3,10 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "build": "nest build",
-    "dev": "nest start --watch",
-    "start": "nest start",
-    "start:dev": "nest start --watch",
+    "build": "node init && nest build",
+    "dev": "node init && nest start --watch",
+    "start": "node init && nest start",
+    "start:dev": "node init && nest start --watch",
     "seed": "ts-node -r tsconfig-paths/register src/infrastructure/database/seeds/seed.ts",
     "test": "jest --runInBand"
   },
