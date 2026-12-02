@@ -360,9 +360,10 @@ export default function FeedPage() {
             isEmergency ? "border-2 border-red-500 ring-4 ring-red-100" : "border border-slate-200/80"
           )}
         >
-          <div className="flex flex-col gap-3 mb-4">
-            <div className="flex items-center gap-3">
-            <AuthorAvatar name={myName} avatarUrl={myAvatar} size="md" />
+          <div className="flex items-start gap-3 mb-4">
+            <div className="shrink-0">
+              <AuthorAvatar name={myName} avatarUrl={myAvatar} size="md" />
+            </div>
             <div className="flex flex-wrap items-center gap-2 flex-1 min-w-0">
               {(["EXPERIENCE", "QUESTION", "NOTE"] as const).map((kind) => (
                 <button
@@ -382,16 +383,13 @@ export default function FeedPage() {
                   {postKindLabel(kind)}
                 </button>
               ))}
-            </div>
-            </div>
 
-            {/* Separate Emergency Toggle Button */}
-            <div className="flex justify-end">
+              {/* Emergency toggle: same pill row, left-aligned with the tabs */}
               <button
                 type="button"
                 onClick={() => setIsEmergency((v) => !v)}
                 className={cn(
-                  "inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-black transition-all cursor-pointer border",
+                  "inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-black transition-all cursor-pointer border",
                   isEmergency
                     ? "bg-red-600 text-white border-red-600 shadow-md shadow-red-200"
                     : "bg-red-50 text-red-600 border-red-200 hover:bg-red-100"
