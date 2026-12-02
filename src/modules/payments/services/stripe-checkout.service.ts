@@ -239,6 +239,8 @@ export class StripeCheckoutService {
     if (!claimedProduct) {
       throw new BadRequestException('This product was already sold or is no longer available.');
     }
+    const marketplaceCommission = Math.round(amount * 0.03 * 100) / 100;
+    const sellerNet = Math.max(0, Math.round((amount - marketplaceCommission) * 100) / 100);
     const order = await this.orders.create({
       orderNumber: `ORD-${Date.now()}`,
       buyerId: userId,
@@ -249,8 +251,8 @@ export class StripeCheckoutService {
         quantity: 1,
         unitPrice: money(amount),
         subtotal: money(amount),
-        commissionAmount: money(0),
-        sellerNetAmount: money(amount),
+        commissionAmount: money(marketplaceCommission),
+        sellerNetAmount: money(sellerNet),
       }],
       shippingAddress: {
         fullName: shipping?.fullName || 'Customer',
@@ -271,7 +273,7 @@ export class StripeCheckoutService {
       role: 'seller',
       sourceType: 'ORDER',
       sourceId: order._id,
-      amount,
+      amount: sellerNet,
       currency: 'CHF',
       title: String(payload.title || 'Marketplace order'),
     });
@@ -297,6 +299,8 @@ export class StripeCheckoutService {
 
   private async recordBooking(userId: Types.ObjectId, payload: Record<string, unknown>, amount: number, sessionId: string) {
     const booking = payload.booking as CheckoutDto['booking'];
+    const serviceCommission = Math.round(amount * 0.15 * 100) / 100;
+    const providerNet = Math.max(0, Math.round((amount - serviceCommission) * 100) / 100);
     const saved = await this.bookings.create({
       customerId: userId,
       customerName: booking?.customerName || 'Customer',
@@ -310,7 +314,15 @@ export class StripeCheckoutService {
       amount: money(amount),
       currency: 'CHF',
       status: 'confirmed',
-      metadata: { paymentStatus: 'PAID', stripeSessionId: sessionId, timeSlot: booking?.time, notes: booking?.notes },
+      metadata: {
+        paymentStatus: 'PAID',
+        stripeSessionId: sessionId,
+        timeSlot: booking?.time,
+        notes: booking?.notes,
+        commissionRate: 15,
+        commissionAmount: serviceCommission,
+        providerNetAmount: providerNet,
+      },
     });
     const service = await this.services.findById(payload.serviceId).exec();
     await this.holdPayout({
@@ -318,7 +330,7 @@ export class StripeCheckoutService {
       role: 'provider',
       sourceType: 'BOOKING',
       sourceId: saved._id,
-      amount,
+      amount: providerNet,
       currency: 'CHF',
       title: String(saved.serviceTitle || 'Service booking'),
     });

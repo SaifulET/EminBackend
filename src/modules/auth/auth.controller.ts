@@ -76,6 +76,11 @@ export class AuthController {
     return this.service.changePassword(dto, authorization);
   }
 
+  @Get('public-stats')
+  publicStats() {
+    return this.service.publicStats();
+  }
+
   @Get('me')
   me(@Headers('authorization') authorization?: string) {
     return this.service.me(authorization);
