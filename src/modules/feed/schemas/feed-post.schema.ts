@@ -10,6 +10,8 @@ export class FeedPost {
   @Prop() authorRole?: string;
   @Prop({ required: true }) title: string;
   @Prop() description?: string;
+  @Prop({ enum: ['EXPERIENCE', 'QUESTION', 'NOTE', 'EMERGENCY'], default: 'EXPERIENCE' }) postType: string;
+  @Prop({ default: false, index: true }) isEmergency: boolean;
   @Prop() category?: string;
   @Prop() budget?: string;
   @Prop() location?: string;
@@ -19,6 +21,7 @@ export class FeedPost {
   @Prop({ default: 0, min: 0 }) comments: number;
   @Prop({ type: [String], default: [] }) likedBy: string[];
   @Prop({ type: [MongooseSchema.Types.Mixed], default: [] }) commentItems: Array<Record<string, unknown>>;
+  @Prop({ type: [MongooseSchema.Types.Mixed], default: [] }) emergencyOffers: Array<Record<string, unknown>>;
   @Prop({ type: MongooseSchema.Types.Mixed, default: {} }) metadata: Record<string, unknown>;
 }
 

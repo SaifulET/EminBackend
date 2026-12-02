@@ -205,6 +205,17 @@ export class AuthService implements OnModuleInit {
     return { message: 'Password changed successfully.' };
   }
 
+  async publicStats() {
+    const verifiedUsers = await this.users.countDocuments({
+      deletedAt: { $exists: false },
+      $or: [
+        { emailVerifiedAt: { $ne: null } },
+        { identityStatus: IdentityStatus.APPROVED },
+      ],
+    });
+    return { verifiedUsers };
+  }
+
   async me(authorization?: string) {
     const payload = this.verifyAuthorization(authorization);
     const user = await this.users.findById(payload.sub).exec();

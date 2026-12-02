@@ -2,13 +2,13 @@ import { existsSync, readFileSync } from 'fs';
 import { join } from 'path';
 import PDFDocument from 'pdfkit';
 
-const logo = readFileSync(
-  [
-    join(__dirname, 'logo.png'),
-    join(__dirname, '../../../modules/subscriptions/logo.png'),
-    join(process.cwd(), 'src/modules/subscriptions/logo.png'),
-  ].find((path) => existsSync(path)) ?? join(__dirname, 'logo.png'),
-);
+const logoPath = [
+  join(__dirname, 'logo.png'),
+  join(__dirname, '../../../modules/subscriptions/logo.png'),
+  join(process.cwd(), 'src/modules/subscriptions/logo.png'),
+  join(process.cwd(), 'dist/modules/subscriptions/logo.png'),
+].find((path) => existsSync(path));
+const logo = logoPath ? readFileSync(logoPath) : null;
 
 export type InvoicePdfInput = {
   invoiceNumber: string;
@@ -36,10 +36,15 @@ export function buildInvoicePdf(input: InvoicePdfInput): Promise<Buffer> {
     const amount = `${input.currency} ${input.amount.toFixed(2)}`;
     const issued = input.issuedAt.toISOString().slice(0, 10);
 
-    const logoWidth = 132;
-    const logoHeight = logoWidth * (148 / 241);
-    doc.image(logo, 56, 46, { width: logoWidth });
-    doc.fillColor('#64748b').fontSize(11).text('Invoice', 56, 46 + logoHeight + 10);
+    if (logo) {
+      const logoWidth = 132;
+      const logoHeight = logoWidth * (148 / 241);
+      doc.image(logo, 56, 46, { width: logoWidth });
+      doc.fillColor('#64748b').fontSize(11).text('Invoice', 56, 46 + logoHeight + 10);
+    } else {
+      doc.fillColor('#0D2357').fontSize(20).text('Odaboo', 56, 46);
+      doc.fillColor('#64748b').fontSize(11).text('Invoice', 56, 78);
+    }
     doc.moveDown(1.2);
 
     doc.fillColor('#0f172a').fontSize(12);

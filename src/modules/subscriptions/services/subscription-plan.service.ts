@@ -8,37 +8,52 @@ const money = (amount: number) => Types.Decimal128.fromString(amount.toFixed(2))
 
 const DISPLAYED_PLANS = [
   {
-    name: 'Starter',
+    name: 'Standard',
     slug: 'starter',
     monthlyPrice: money(0),
     yearlyPrice: money(0),
     currency: 'CHF',
-    description: 'Perfect for individuals just getting started.',
-    features: ['Create 1 Service Profile', 'Basic Search Visibility', 'Community Access', 'Standard Support'],
-    notIncluded: ['Verified Badge', 'Featured Placement', 'Advanced Analytics'],
+    description: '1 Fachgebiet wählbar — ideal zum Starten.',
+    features: [
+      '1 Fachgebiet wählbar',
+      'Standardsichtbarkeit bei der Suche',
+      'Nur 1 Inserat gleichzeitig möglich',
+      'Jederzeit kündbar',
+    ],
+    notIncluded: ['Erhöhte Sichtbarkeit bei der Suche', 'Mehrere Inserate gleichzeitig'],
     popular: false,
     active: true,
   },
   {
-    name: 'Professional Pro',
+    name: 'Pro',
     slug: 'professional-pro',
-    monthlyPrice: money(29),
-    yearlyPrice: money(290),
+    monthlyPrice: money(2.5),
+    yearlyPrice: money(25.0),
     currency: 'CHF',
-    description: 'The ideal plan for growing service providers.',
-    features: ['Create up to 5 Profiles', 'Priority Search Visibility', "Verified 'Pro' Badge", 'Featured Placement', 'Priority 24/7 Support', 'Client Analytics Dashboard'],
-    notIncluded: [],
+    description: 'Mehr Fachgebiete & erhöhte Sichtbarkeit — 2 Monate geschenkt im Jahresabo.',
+    features: [
+      'Bis zu 5 Fachgebiete wählbar',
+      'Erhöhte Sichtbarkeit bei der Suche',
+      '3 Inserate gleichzeitig möglich',
+      'Jederzeit kündbar',
+    ],
+    notIncluded: ['Höchste Platzierung bei der Suche'],
     popular: true,
     active: true,
   },
   {
-    name: 'Enterprise Agency',
+    name: 'Premium',
     slug: 'enterprise-agency',
-    monthlyPrice: money(99),
-    yearlyPrice: money(990),
+    monthlyPrice: money(4.95),
+    yearlyPrice: money(49.5),
     currency: 'CHF',
-    description: 'For agencies and large businesses.',
-    features: ['Unlimited Profiles', 'Top Search Placement', 'Dedicated Account Manager', 'Custom Branding', 'API Access', 'Advanced Team Management'],
+    description: 'Unbegrenzte Fachgebiete & höchste Platzierung — 2 Monate geschenkt im Jahresabo.',
+    features: [
+      'Unbegrenzte Fachgebiete wählbar',
+      'Höchste Platzierung bei der Suche',
+      '5 Inserate gleichzeitig möglich',
+      'Jederzeit kündbar',
+    ],
     notIncluded: [],
     popular: false,
     active: true,
@@ -54,11 +69,6 @@ export class SubscriptionPlanService implements OnModuleInit {
       const existing = await this.repository.findOne({ slug: plan.slug });
       if (!existing) {
         await this.repository.createOne(plan);
-      } else if (!existing.features?.length) {
-        await this.repository.updateOne(
-          { _id: existing._id },
-          { $set: { features: plan.features, notIncluded: plan.notIncluded, description: plan.description, popular: plan.popular, currency: 'CHF' } },
-        );
       }
     }
   }
@@ -82,6 +92,4 @@ export class SubscriptionPlanService implements OnModuleInit {
   remove(id: string) {
     return this.repository.deleteOne({ _id: id });
   }
-
-  
 }
