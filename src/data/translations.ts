@@ -527,6 +527,8 @@ export interface TranslationSchema {
     aiQualityScore: string;
     verifiedSeller: string;
     freeShipping: string;
+    escrowCovered: string;
+    makeOffer: string;
     noProductsFound: string;
     noProductsDesc: string;
     clearFilters: string;
@@ -670,7 +672,7 @@ export const translations: Record<Language, TranslationSchema> = {
       services: "Services",
       about: "About",
       subscription: "Subscription",
-      feed: "Feed",
+      feed: "Jobs",
       searchPlaceholder: "Search for services...",
       login: "Log in",
       signUp: "Sign Up",
@@ -746,7 +748,7 @@ export const translations: Record<Language, TranslationSchema> = {
     auth: {
       welcomeBack: "Welcome Back",
       createAccount: "Create Account",
-      selectRole: "Choose Your Role",
+      selectRole: "What do you want to start with? (all three stay available)",
       forgotPasswordTitle: "Forgot Password",
       forgotPasswordSubtitle: "Enter your registered email to receive recovery instructions.",
       resetPasswordTitle: "Reset Password",
@@ -767,9 +769,9 @@ export const translations: Record<Language, TranslationSchema> = {
       termsLink: "Terms of Service",
       privacyLink: "Privacy Policy",
       and: "and",
-      roleCustomer: "I want to hire services & buy products (Customer)",
-      roleProvider: "I want to offer services (Provider)",
-      roleSeller: "I want to sell products (Marketplace Seller)",
+      roleCustomer: "Customer — hire services & buy products",
+      roleProvider: "Service provider — offer services & receive bookings",
+      roleSeller: "Marketplace seller — sell products",
       signUpWithEmail: "Sign up with Email",
       backToLogin: "Back to Login",
       checkEmail: "Check your inbox",
@@ -1180,6 +1182,8 @@ export const translations: Record<Language, TranslationSchema> = {
       aiQualityScore: "Condition Status",
       verifiedSeller: "Verified Seller",
       freeShipping: "Free Express Shipping",
+      escrowCovered: "Escrow Covered",
+      makeOffer: "Make Offer",
       noProductsFound: "No products found",
       noProductsDesc: "Try adjusting your search query, price range, or category filter to discover available listings.",
       clearFilters: "Clear all filters",
@@ -1321,7 +1325,7 @@ export const translations: Record<Language, TranslationSchema> = {
       services: "Dienstleistungen",
       about: "Über uns",
       subscription: "Abonnement",
-      feed: "Feed",
+      feed: "Aufträge",
       searchPlaceholder: "Nach Dienstleistungen suchen...",
       login: "Anmelden",
       signUp: "Registrieren",
@@ -1345,11 +1349,11 @@ export const translations: Record<Language, TranslationSchema> = {
       switchToProvider: "Zum Dienstleister-Modus wechseln",
     },
     hero: {
-      badge: "Der ultimative Marktplatz für Dienstleistungen",
+      badge: "Zertifizierter Dienstleistungs-Marktplatz in der Schweiz",
       titlePart1: "Entdecken Sie Experten-Services",
       titlePart2: "Für Jeden Bedarf",
       subtitlePart1: "Finden Sie geprüfte und zertifizierte Fachkräfte direkt in Ihrer Nachbarschaft.",
-      subtitlePart2: "Buchen Sie mit Vertrauen, zahlen Sie sicher und erledigen Sie Aufgaben mühelos.",
+      subtitlePart2: "Buchen Sie mit Vertrauen, zahlen Sie sicher und lassen Sie Ihre Aufträge/Probleme von Fachkräften zu einem fairen Preis erledigen.",
       searchPlaceholder: "Welche Dienstleistung suchen Sie?",
       searchButton: "Suchen",
       happyUsers: "Über 10.000 zufriedene Nutzer",
@@ -1397,7 +1401,7 @@ export const translations: Record<Language, TranslationSchema> = {
     auth: {
       welcomeBack: "Willkommen zurück",
       createAccount: "Konto erstellen",
-      selectRole: "Wählen Sie Ihre Rolle",
+      selectRole: "Womit möchten Sie starten? (alle drei bleiben verfügbar)",
       forgotPasswordTitle: "Passwort vergessen",
       forgotPasswordSubtitle: "Geben Sie Ihre registrierte E-Mail-Adresse ein, um Anweisungen zum Zurücksetzen zu erhalten.",
       resetPasswordTitle: "Passwort zurücksetzen",
@@ -1418,9 +1422,9 @@ export const translations: Record<Language, TranslationSchema> = {
       termsLink: "Nutzungsbedingungen",
       privacyLink: "Datenschutzbestimmungen",
       and: "und",
-      roleCustomer: "Ich möchte Dienstleistungen & Produkte kaufen (Kunde)",
-      roleProvider: "Ich möchte Dienstleistungen anbieten (Dienstleister)",
-      roleSeller: "Ich möchte Produkte verkaufen (Verkäufer)",
+      roleCustomer: "Kunde — Dienstleistungen & Produkte kaufen",
+      roleProvider: "Dienstleister — Dienstleistungen anbieten & Buchungen erhalten",
+      roleSeller: "Marktplatz-Verkäufer — Produkte verkaufen",
       signUpWithEmail: "Mit E-Mail registrieren",
       backToLogin: "Zurück zur Anmeldung",
       checkEmail: "Überprüfen Sie Ihren Posteingang",
@@ -1831,6 +1835,8 @@ export const translations: Record<Language, TranslationSchema> = {
       aiQualityScore: "Zustand & Prüfung",
       verifiedSeller: "Verifizierter Verkäufer",
       freeShipping: "Kostenloser Expressversand",
+      escrowCovered: "Treuhandschutz",
+      makeOffer: "Angebot machen",
       noProductsFound: "Keine Produkte gefunden",
       noProductsDesc: "Passen Sie Ihre Suchbegriffe, Preisspannen oder Filter an, um verfügbare Angebote zu entdecken.",
       clearFilters: "Filter zurücksetzen",

@@ -2,6 +2,7 @@
 
 import React, { useState, useSyncExternalStore } from "react";
 import Image from "next/image";
+import Link from "next/link";
 import { 
     Star, 
     MapPin, 
@@ -12,13 +13,17 @@ import {
     Share2,
     Camera,
     CheckCircle2,
-    ArrowUpRight
+    ArrowUpRight,
+    Briefcase,
+    ClipboardList,
+    CalendarRange,
 } from "lucide-react";
 import { motion } from "framer-motion";
 import { Container } from "@/components/Container";
 import { PrimaryButton } from "@/components/PrimaryButton";
 import { EditProfileModal } from "@/components/EditProfileModal";
 import { SubscriptionBillingHub } from "@/components/SubscriptionBillingHub";
+import { SellerWorkspaceCard } from "@/components/SellerWorkspaceCard";
 import { useTranslation } from "@/context/LanguageContext";
 import { useAuthStore } from "@/store/auth-store";
 import { useAvatarUpload } from "@/lib/use-avatar-upload";
@@ -39,7 +44,7 @@ const INITIAL_CUSTOMER_DATA = {
 };
 
 export default function MyProfileCustomerPage() {
-    const { t } = useTranslation();
+    const { t, language } = useTranslation();
     const [customerData, setCustomerData] = useState(INITIAL_CUSTOMER_DATA);
     const [isEditModalOpen, setIsEditModalOpen] = useState(false);
     const [shareCopied, setShareCopied] = useState(false);
@@ -246,6 +251,66 @@ export default function MyProfileCustomerPage() {
                                 {view.bio}
                             </p>
                         </motion.div>
+
+                        {/* Provider + Seller workspaces on the same account */}
+                        <motion.div
+                            initial={{ opacity: 0, y: 20 }}
+                            animate={{ opacity: 1, y: 0 }}
+                            transition={{ delay: 0.22 }}
+                            className="bg-white rounded-[2.5rem] p-8 md:p-10 shadow-[0_10px_40px_rgba(0,0,0,0.04)] border border-slate-100/80"
+                        >
+                            <div className="flex items-center gap-3 mb-6 pb-4 border-b border-slate-100">
+                                <div className="w-12 h-12 rounded-2xl bg-blue-50 text-blue-600 flex items-center justify-center border border-blue-100">
+                                    <Briefcase className="w-6 h-6 text-[#17b9c1]" />
+                                </div>
+                                <div>
+                                    <h3 className="text-xl font-black text-slate-800 tracking-tight">
+                                        {language === "DE" ? "Dienstleister-Bereich" : "Provider workspace"}
+                                    </h3>
+                                    <p className="text-xs text-slate-400 font-medium">
+                                        {language === "DE"
+                                            ? "Angebote verwalten und Buchungsanfragen bearbeiten"
+                                            : "Manage services and booking requests from this same account"}
+                                    </p>
+                                </div>
+                            </div>
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                                <Link
+                                    href="/manage_services"
+                                    className="p-5 rounded-2xl bg-slate-50 hover:bg-slate-100 border border-slate-100 transition-all flex items-center justify-between group cursor-pointer"
+                                >
+                                    <div className="flex items-center gap-3">
+                                        <div className="p-2.5 rounded-xl bg-white shadow-2xs text-[#17b9c1]">
+                                            <ClipboardList className="w-5 h-5" />
+                                        </div>
+                                        <div>
+                                            <h4 className="text-sm font-bold text-slate-800 group-hover:text-primary transition-colors">
+                                                {t.nav.manageServices}
+                                            </h4>
+                                        </div>
+                                    </div>
+                                    <ArrowUpRight className="w-4 h-4 text-slate-400 group-hover:text-primary transition-transform" />
+                                </Link>
+                                <Link
+                                    href="/booking-requests"
+                                    className="p-5 rounded-2xl bg-slate-50 hover:bg-slate-100 border border-slate-100 transition-all flex items-center justify-between group cursor-pointer"
+                                >
+                                    <div className="flex items-center gap-3">
+                                        <div className="p-2.5 rounded-xl bg-white shadow-2xs text-[#17b9c1]">
+                                            <CalendarRange className="w-5 h-5" />
+                                        </div>
+                                        <div>
+                                            <h4 className="text-sm font-bold text-slate-800 group-hover:text-primary transition-colors">
+                                                {t.nav.bookingRequests}
+                                            </h4>
+                                        </div>
+                                    </div>
+                                    <ArrowUpRight className="w-4 h-4 text-slate-400 group-hover:text-primary transition-transform" />
+                                </Link>
+                            </div>
+                        </motion.div>
+
+                        <SellerWorkspaceCard />
 
                         {/* Subscription & Total Spend Hub */}
                         <div id="subscription-hub">

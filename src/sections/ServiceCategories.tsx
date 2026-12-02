@@ -7,6 +7,7 @@ import { Container } from "@/components/Container";
 import { ArrowUpRight, ArrowRight, Star, ShieldCheck } from "lucide-react";
 import { useTranslation } from "@/context/LanguageContext";
 import { apiRequest } from "@/lib/api";
+import { localizeServiceCategory } from "@/lib/localize";
 
 type HomepageCategory = {
   _id: string;
@@ -64,7 +65,9 @@ export const ServiceCategories = () => {
             </div>
           )}
           {categories.map((category) => {
-            const displayName = isDe && category.nameDe ? category.nameDe : category.name;
+            const displayName = isDe
+              ? category.nameDe || localizeServiceCategory(category.name, language)
+              : category.name;
             const priceLabel = isDe
               ? `Ab ${category.priceCHF || 0} CHF/Std.`
               : `From CHF ${category.priceCHF || 0}/hr`;

@@ -36,10 +36,7 @@ export default function LoginPage() {
         body: JSON.stringify(formData),
       });
       setSession({ accessToken: data.accessToken, user: data.user });
-      const accountType = data.user.accountType ?? localStorage.getItem("user_role");
-      if (accountType === "seller") router.push("/seller/products");
-      else if (accountType === "provider") router.push("/manage_services");
-      else router.push("/");
+      router.push("/myprofile_customer");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Login failed");
     } finally {

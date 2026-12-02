@@ -55,6 +55,7 @@ export default function SellerUploadPage() {
   const [price, setPrice] = useState<number>(450);
   const [minNegotiablePrice, setMinNegotiablePrice] = useState<number>(400);
   const [status, setStatus] = useState<MarketplaceProduct["status"]>("Available");
+  const [deliveryType, setDeliveryType] = useState<"BOTH" | "PICKUP" | "SHIPPING">("BOTH");
   const [description, setDescription] = useState("");
 
   // ChatGPT AI Training Inputs
@@ -201,6 +202,7 @@ export default function SellerUploadPage() {
             sellerName: localStorage.getItem("user_name") || "Seller",
             sellerRating: 0,
             status: statusToApi(status),
+            deliveryType,
             shippingTerms,
             returnPolicy,
             customFaq,
@@ -543,6 +545,32 @@ export default function SellerUploadPage() {
                         : t.seller.underReview}
                     </button>
                   ))}
+                </div>
+
+                <div className="mt-5 pt-5 border-t border-slate-100">
+                  <h4 className="text-xs font-bold uppercase tracking-wider text-slate-600 mb-2.5">
+                    {isDe ? "Lieferart" : "Delivery Option"}
+                  </h4>
+                  <div className="grid grid-cols-3 gap-2">
+                    {(["BOTH", "PICKUP", "SHIPPING"] as const).map((dt) => (
+                      <button
+                        key={dt}
+                        type="button"
+                        onClick={() => setDeliveryType(dt)}
+                        className={`py-2 px-2.5 rounded-xl text-xs font-bold border transition-all cursor-pointer ${
+                          deliveryType === dt
+                            ? "bg-primary text-white border-primary shadow-sm"
+                            : "bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100"
+                        }`}
+                      >
+                        {dt === "BOTH"
+                          ? isDe ? "Beides" : "Both"
+                          : dt === "PICKUP"
+                          ? isDe ? "Nur Abholung" : "Pickup only"
+                          : isDe ? "Nur Versand" : "Shipping only"}
+                      </button>
+                    ))}
+                  </div>
                 </div>
               </div>
             </div>

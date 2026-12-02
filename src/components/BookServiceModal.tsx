@@ -6,6 +6,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import { X, Calendar, Clock, MapPin, User, Phone, CheckCircle2, DollarSign } from "lucide-react";
 import { useTranslation } from "@/context/LanguageContext";
 import { apiRequest } from "@/lib/api";
+import { localizeServiceCategory, localizeServiceTitle } from "@/lib/localize";
 
 interface BookServiceModalProps {
     isOpen: boolean;
@@ -21,18 +22,31 @@ interface BookServiceModalProps {
     onBookingComplete?: (booking: any) => void;
 }
 
-const TIME_SLOTS = [
+const TIME_SLOTS_EN = [
     "09:00 AM - 11:00 AM",
     "11:30 AM - 01:30 PM",
     "02:00 PM - 04:00 PM",
     "04:30 PM - 06:30 PM",
-    "07:00 PM - 09:00 PM"
+    "07:00 PM - 09:00 PM",
+];
+
+const TIME_SLOTS_DE = [
+    "09:00 – 11:00 Uhr",
+    "11:30 – 13:30 Uhr",
+    "14:00 – 16:00 Uhr",
+    "16:30 – 18:30 Uhr",
+    "19:00 – 21:00 Uhr",
 ];
 
 export function BookServiceModal({ isOpen, onClose, service, onBookingComplete }: BookServiceModalProps) {
-    const { t } = useTranslation();
+    const { t, language } = useTranslation();
+    const isDe = language === "DE";
+    const timeSlots = language === "DE" ? TIME_SLOTS_DE : TIME_SLOTS_EN;
+    const [scheduleMode, setScheduleMode] = useState<"fixed" | "range" | "flexible">("fixed");
     const [date, setDate] = useState("");
-    const [time, setTime] = useState(TIME_SLOTS[0]);
+    const [dateEnd, setDateEnd] = useState("");
+    const [time, setTime] = useState(TIME_SLOTS_EN[0]);
+    const [estimatedHours, setEstimatedHours] = useState("2");
     const [customerName, setCustomerName] = useState("");
     const [customerPhone, setCustomerPhone] = useState("");
     const [address, setAddress] = useState("");
@@ -46,9 +60,10 @@ export function BookServiceModal({ isOpen, onClose, service, onBookingComplete }
             const tomorrow = new Date();
             tomorrow.setDate(tomorrow.getDate() + 1);
             setDate(tomorrow.toISOString().split("T")[0]);
+            setTime((language === "DE" ? TIME_SLOTS_DE : TIME_SLOTS_EN)[0]);
             setIsSuccess(false);
         }
-    }, [isOpen]);
+    }, [isOpen, language]);
 
     if (!service) return null;
 
@@ -59,7 +74,7 @@ export function BookServiceModal({ isOpen, onClose, service, onBookingComplete }
 
         const newBooking = {
             serviceName: service.title,
-            providerName: service.providerName || "Verified Service Partner",
+            providerName: service.providerName || localizeServiceTitle("Verified Service Partner", language),
             providerAvatar: service.image || "https://images.unsplash.com/photo-1560250097-0b93528c311a?q=80&w=150&auto=format&fit=crop",
             date: date,
             time: time,
@@ -82,9 +97,13 @@ export function BookServiceModal({ isOpen, onClose, service, onBookingComplete }
                         customerName: newBooking.customerName,
                         customerPhone: newBooking.customerPhone,
                         date,
-                        time,
+                        time: scheduleMode === "flexible"
+                            ? (isDe ? "Flexibel" : "Flexible")
+                            : scheduleMode === "range" && dateEnd
+                                ? `${date} – ${dateEnd} (${time})`
+                                : time,
                         location: address,
-                        notes,
+                        notes: `${isDe ? "Geschätzte Arbeitszeit" : "Estimated hours"}: ${estimatedHours}h · ${notes}`.trim(),
                     },
                 }),
             });
@@ -156,9 +175,9 @@ export function BookServiceModal({ isOpen, onClose, service, onBookingComplete }
                                     <div className="p-3.5 bg-purple-50/60 rounded-2xl border border-purple-100/50 flex items-center justify-between">
                                         <div>
                                             <span className="text-[10px] font-bold uppercase tracking-wider text-purple-600">
-                                                {service.category || "Service"}
+                                                {localizeServiceCategory(service.category, language)}
                                             </span>
-                                            <h4 className="text-sm font-bold text-slate-800">{service.title}</h4>
+                                            <h4 className="text-sm font-bold text-slate-800">{localizeServiceTitle(service.title, language)}</h4>
                                         </div>
                                         <div className="text-right">
                                             <span className="text-base font-extrabold text-purple-700">
@@ -167,40 +186,104 @@ export function BookServiceModal({ isOpen, onClose, service, onBookingComplete }
                                         </div>
                                     </div>
 
-                                    {/* Date & Time Slot */}
+                                    {/* Schedule Type & Estimated Hours */}
                                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                                         <div className="space-y-1">
-                                            <label className="text-xs font-bold text-slate-700 flex items-center gap-1">
-                                                <Calendar className="w-3.5 h-3.5 text-purple-600" />
-                                                {t.bookServiceModal.preferredDate}
+                                            <label className="text-xs font-bold text-slate-700">
+                                                {isDe ? "Termin-Option" : "Schedule Option"}
                                             </label>
-                                            <input
-                                                type="date"
-                                                required
-                                                value={date}
-                                                onChange={(e) => setDate(e.target.value)}
-                                                className="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-purple-500/20"
-                                            />
+                                            <div className="grid grid-cols-3 gap-1.5">
+                                                {([
+                                                    { id: "fixed", label: isDe ? "Fix" : "Fixed" },
+                                                    { id: "range", label: isDe ? "Zeitraum" : "Range" },
+                                                    { id: "flexible", label: isDe ? "Flexibel" : "Flexible" },
+                                                ] as const).map((opt) => (
+                                                    <button
+                                                        key={opt.id}
+                                                        type="button"
+                                                        onClick={() => setScheduleMode(opt.id)}
+                                                        className={`py-2 rounded-xl text-[11px] font-bold border transition-colors cursor-pointer ${
+                                                            scheduleMode === opt.id
+                                                                ? "bg-purple-600 text-white border-purple-600"
+                                                                : "bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100"
+                                                        }`}
+                                                    >
+                                                        {opt.label}
+                                                    </button>
+                                                ))}
+                                            </div>
                                         </div>
 
                                         <div className="space-y-1">
-                                            <label className="text-xs font-bold text-slate-700 flex items-center gap-1">
-                                                <Clock className="w-3.5 h-3.5 text-purple-600" />
-                                                {t.bookServiceModal.timeSlot}
+                                            <label className="text-xs font-bold text-slate-700">
+                                                {isDe ? "Geschätzte Arbeitszeit (Std.)" : "Estimated Hours"}
                                             </label>
-                                            <select
-                                                value={time}
-                                                onChange={(e) => setTime(e.target.value)}
-                                                className="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-purple-500/20 bg-white"
-                                            >
-                                                {TIME_SLOTS.map((slot) => (
-                                                    <option key={slot} value={slot}>
-                                                        {slot}
-                                                    </option>
-                                                ))}
-                                            </select>
+                                            <input
+                                                type="number"
+                                                min={1}
+                                                max={100}
+                                                required
+                                                value={estimatedHours}
+                                                onChange={(e) => setEstimatedHours(e.target.value)}
+                                                className="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm font-bold focus:outline-none focus:ring-2 focus:ring-purple-500/20"
+                                            />
                                         </div>
                                     </div>
+
+                                    {/* Date & Time Slot */}
+                                    {scheduleMode !== "flexible" && (
+                                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                            <div className="space-y-1">
+                                                <label className="text-xs font-bold text-slate-700 flex items-center gap-1">
+                                                    <Calendar className="w-3.5 h-3.5 text-purple-600" />
+                                                    {scheduleMode === "range"
+                                                        ? (isDe ? "Von Datum" : "From Date")
+                                                        : t.bookServiceModal.preferredDate}
+                                                </label>
+                                                <input
+                                                    type="date"
+                                                    required
+                                                    value={date}
+                                                    onChange={(e) => setDate(e.target.value)}
+                                                    className="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-purple-500/20"
+                                                />
+                                            </div>
+
+                                            {scheduleMode === "range" ? (
+                                                <div className="space-y-1">
+                                                    <label className="text-xs font-bold text-slate-700 flex items-center gap-1">
+                                                        <Calendar className="w-3.5 h-3.5 text-purple-600" />
+                                                        {isDe ? "Bis Datum" : "To Date"}
+                                                    </label>
+                                                    <input
+                                                        type="date"
+                                                        required
+                                                        value={dateEnd}
+                                                        onChange={(e) => setDateEnd(e.target.value)}
+                                                        className="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-purple-500/20"
+                                                    />
+                                                </div>
+                                            ) : (
+                                                <div className="space-y-1">
+                                                    <label className="text-xs font-bold text-slate-700 flex items-center gap-1">
+                                                        <Clock className="w-3.5 h-3.5 text-purple-600" />
+                                                        {t.bookServiceModal.timeSlot}
+                                                    </label>
+                                                    <select
+                                                        value={time}
+                                                        onChange={(e) => setTime(e.target.value)}
+                                                        className="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-purple-500/20 bg-white"
+                                                    >
+                                                        {timeSlots.map((slot) => (
+                                                            <option key={slot} value={slot}>
+                                                                {slot}
+                                                            </option>
+                                                        ))}
+                                                    </select>
+                                                </div>
+                                            )}
+                                        </div>
+                                    )}
 
                                     {/* Customer Name & Phone */}
                                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">

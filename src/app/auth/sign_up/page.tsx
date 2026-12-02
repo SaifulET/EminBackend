@@ -4,12 +4,22 @@ import { useRouter } from "next/navigation";
 import React, { useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { Mail, Lock, User, Phone, ArrowRight, ShieldCheck, Eye, EyeOff } from "lucide-react";
+import {
+  Mail,
+  Lock,
+  User,
+  Phone,
+  ArrowRight,
+  ShieldCheck,
+  Eye,
+  EyeOff,
+} from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useTranslation } from "@/context/LanguageContext";
 import { apiRequest } from "@/lib/api";
 import { useAuthStore } from "@/store/auth-store";
 import { SWISS_DIAL_CODE, SwissDialCode } from "@/components/CountryCodeSelect";
+import { roleHome } from "@/lib/role-access";
 
 export default function SignUpPage() {
   const router = useRouter();
@@ -38,9 +48,15 @@ export default function SignUpPage() {
     setIsSubmitting(true);
     try {
       const [firstName, ...lastNameParts] = formData.name.trim().split(/\s+/);
-      const storedRole = localStorage.getItem("user_role");
-      const accountType = storedRole === "seller" || storedRole === "provider" ? storedRole : "customer";
-      const data = await apiRequest<{ accessToken: string; user: { email: string; phone?: string; emailVerifiedAt?: string; accountType?: "customer" | "seller" | "provider" } }>("/auth/register", {
+      const data = await apiRequest<{
+        accessToken: string;
+        user: {
+          email: string;
+          phone?: string;
+          emailVerifiedAt?: string;
+          accountType?: "customer" | "provider" | "seller";
+        };
+      }>("/auth/register", {
         method: "POST",
         body: JSON.stringify({
           firstName,
@@ -48,17 +64,18 @@ export default function SignUpPage() {
           email: formData.email,
           phone: `${formData.countryCode} ${formData.phone}`,
           password: formData.password,
-          accountType,
+          // One account unlocks customer + provider + seller; preference field kept for API compat.
+          accountType: "customer",
         }),
       });
       setSession({
         accessToken: data.accessToken,
         user: data.user,
-        role: accountType,
+        role: "customer",
         name: formData.name,
         phone: `${formData.countryCode} ${formData.phone}`,
       });
-      router.push("/");
+      router.push(roleHome.customer);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Sign up failed");
     } finally {
@@ -68,7 +85,6 @@ export default function SignUpPage() {
 
   return (
     <div className="relative min-h-screen flex items-center justify-center pt-24 pb-14 px-4">
-      {/* Background Image with Overlay */}
       <div className="absolute inset-0 z-0">
         <Image
           src="/bg.jpg"
@@ -81,16 +97,16 @@ export default function SignUpPage() {
         <div className="absolute inset-0 bg-black/50 backdrop-blur-[2px]"></div>
       </div>
 
-      {/* Sign Up Form Card */}
       <div className="relative z-10 bg-white rounded-3xl shadow-2xl max-w-[500px] w-full p-7 sm:p-10 border border-slate-100">
-        {/* Header */}
         <div className="flex items-center justify-between mb-6">
           <div>
             <h1 className="text-xl sm:text-2xl font-black text-slate-900 tracking-tight">
               {t.auth.createAccount}
             </h1>
             <p className="text-xs text-slate-500 font-medium mt-1">
-              {isDe ? "Ein Konto für alles – Schweiz & Deutschland" : "Single Account for All Services"}
+              {isDe
+                ? "Ein Konto für Kunde, Dienstleister und Verkäufer"
+                : "One account for customer, provider, and seller"}
             </p>
           </div>
           <Image
@@ -102,9 +118,7 @@ export default function SignUpPage() {
           />
         </div>
 
-        {/* Form Fields */}
         <form onSubmit={handleSubmit} className="space-y-4">
-          {/* Full Name */}
           <div className="relative">
             <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
               <User className="h-4 w-4" />
@@ -120,7 +134,6 @@ export default function SignUpPage() {
             />
           </div>
 
-          {/* Email Address */}
           <div className="relative">
             <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
               <Mail className="h-4 w-4" />
@@ -136,7 +149,6 @@ export default function SignUpPage() {
             />
           </div>
 
-          {/* Swiss mobile number */}
           <div className="space-y-1">
             <div className="flex gap-2">
               <SwissDialCode variant="field" />
@@ -161,7 +173,6 @@ export default function SignUpPage() {
             </p>
           </div>
 
-          {/* Password */}
           <div className="relative">
             <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
               <Lock className="h-4 w-4" />
@@ -185,7 +196,6 @@ export default function SignUpPage() {
             </button>
           </div>
 
-          {/* Submit Button */}
           <button
             type="submit"
             disabled={isSubmitting}
@@ -199,38 +209,30 @@ export default function SignUpPage() {
           {error && <p className="text-sm font-medium text-red-600">{error}</p>}
         </form>
 
-        {/* Trust info */}
         <div className="mt-4 pt-4 border-t border-slate-100 flex items-center justify-center gap-2 text-[11px] font-semibold text-slate-500">
           <ShieldCheck className="w-4 h-4 text-emerald-600 shrink-0" />
-          <span>{isDe ? "Profil später jederzeit zum Verkäufer erweiterbar" : "Free profile, switch to seller/provider anytime"}</span>
+          <span>
+            {isDe
+              ? "Nach der Registrierung stehen alle drei Bereiche bereit"
+              : "After signup you can use all three account areas"}
+          </span>
         </div>
 
-        {/* Terms text */}
         <p className="text-xs text-slate-500 text-center mt-3">
           {t.auth.termsAgreement}{" "}
-          <Link
-            href="/terms"
-            className="text-primary font-semibold hover:underline"
-          >
+          <Link href="/terms" className="text-primary font-semibold hover:underline">
             {t.auth.termsLink}
           </Link>{" "}
           {t.auth.and}{" "}
-          <Link
-            href="/privacy"
-            className="text-primary font-semibold hover:underline"
-          >
+          <Link href="/privacy" className="text-primary font-semibold hover:underline">
             {t.auth.privacyLink}
           </Link>
           .
         </p>
 
-        {/* Login Link */}
         <div className="text-center mt-4 text-sm pt-4 border-t border-slate-100">
           <span className="text-slate-500">{t.auth.haveAccount} </span>
-          <Link
-            href="/auth/login"
-            className="text-primary font-bold hover:underline"
-          >
+          <Link href="/auth/login" className="text-primary font-bold hover:underline">
             {t.auth.loginButton}
           </Link>
         </div>

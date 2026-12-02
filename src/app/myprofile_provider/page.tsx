@@ -26,6 +26,7 @@ import { useTranslation } from "@/context/LanguageContext";
 import { EditProfileModal } from "@/components/EditProfileModal";
 import { SubscriptionBillingHub } from "@/components/SubscriptionBillingHub";
 import { PayoutCard } from "@/components/PayoutCard";
+import { SellerWorkspaceCard } from "@/components/SellerWorkspaceCard";
 import { useAuthStore } from "@/store/auth-store";
 import { useAvatarUpload } from "@/lib/use-avatar-upload";
 import { useMyProfile } from "@/lib/use-my-profile";
@@ -311,6 +312,8 @@ export default function ProviderProfilePage() {
                         </motion.div>
 
                         <PayoutCard />
+
+                        <SellerWorkspaceCard />
 
                         {/* Subscription & Total Spend Hub */}
                         <div id="subscription-hub">

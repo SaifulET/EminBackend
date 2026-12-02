@@ -22,6 +22,7 @@ export interface ProductApiItem {
   approvalStatus?: string;
   createdAt?: string;
   shippingTerms?: string;
+  deliveryType?: "BOTH" | "PICKUP" | "SHIPPING";
   returnPolicy?: string;
   customFaq?: string;
   allowNegotiation?: boolean;
@@ -72,6 +73,7 @@ export function mapProduct(item: ProductApiItem): MarketplaceProduct {
     sellerRating: toNumber(item.sellerRating),
     sellerType: "Individual",
     status,
+    deliveryType: item.deliveryType === "PICKUP" || item.deliveryType === "SHIPPING" ? item.deliveryType : "BOTH",
     complianceApproved: item.approvalStatus === "APPROVED",
     createdAt: item.createdAt || "",
     chatGptRules: {

@@ -28,7 +28,28 @@ const toNumber = (value: unknown) => {
     return 0;
 };
 
-// --- Animation Variants ---
+const FEATURE_EN: Record<string, string> = {
+    "1 Fachgebiet wählbar": "1 specialty selectable",
+    "Standardsichtbarkeit bei der Suche": "Standard search visibility",
+    "Nur 1 Inserat gleichzeitig möglich": "1 active listing at a time",
+    "Bis zu 5 Fachgebiete wählbar": "Up to 5 specialties selectable",
+    "Erhöhte Sichtbarkeit bei der Suche": "Boosted search visibility",
+    "3 Inserate gleichzeitig möglich": "3 active listings at a time",
+    "Unbegrenzte Fachgebiete wählbar": "Unlimited specialties selectable",
+    "Höchste Platzierung bei der Suche": "Top placement in search",
+    "5 Inserate gleichzeitig möglich": "5 active listings at a time",
+    "Jederzeit kündbar": "Cancel anytime",
+    "Mehrere Inserate gleichzeitig": "Multiple simultaneous listings",
+};
+
+const DESC_EN: Record<string, string> = {
+    "1 Fachgebiet wählbar — ideal zum Starten.": "1 specialty selectable — ideal to get started.",
+    "Mehr Fachgebiete & erhöhte Sichtbarkeit — 2 Monate geschenkt im Jahresabo.": "More specialties & boosted visibility — 2 months free with annual billing.",
+    "Unbegrenzte Fachgebiete & höchste Platzierung — 2 Monate geschenkt im Jahresabo.": "Unlimited specialties & top placement — 2 months free with annual billing.",
+};
+
+const formatPlanPrice = (amount: number) => (amount === 0 ? "0" : amount.toFixed(2));
+
 const fadeInUp = {
     hidden: { opacity: 0, y: 40 },
     visible: { opacity: 1, y: 0, transition: { duration: 0.6, ease: "easeOut" as const } }
@@ -111,7 +132,7 @@ export default function SubscriptionPage() {
                             className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-primary/10 border border-primary/25 text-primary text-xs font-bold tracking-wide mb-6 shadow-xs"
                         >
                             <Sparkles className="w-4 h-4 text-primary" />
-                            <span>{isDe ? "Transparente Mitgliedschaftspläne" : "Transparent & Flexible Membership"}</span>
+                            <span>{isDe ? "Odaboo Abocenter" : "Odaboo Subscription Center"}</span>
                         </motion.div>
 
                         {/* Two-Tone Grand Headline with Wavy SVG Underline */}
@@ -119,9 +140,9 @@ export default function SubscriptionPage() {
                             variants={fadeInUp}
                             className="text-4xl sm:text-6xl lg:text-7xl font-black text-slate-900 mb-6 tracking-tight leading-[1.1]"
                         >
-                            {t.subscriptionPage.title}{" "}
+                            {isDe ? "Fachgebiete & Sichtbarkeit" : "Expand Specialties &"}{" "}
                             <span className="text-primary relative inline-block">
-                                {isDe ? "Für Jeden Anspruch" : "For Every Ambition"}
+                                {isDe ? "erhöhen" : "Visibility"}
                                 <svg className="absolute -bottom-2 left-0 w-full h-2.5 text-primary/30" viewBox="0 0 100 10" preserveAspectRatio="none">
                                     <path d="M0 5 Q 50 10 100 5" stroke="currentColor" strokeWidth="3" fill="none" strokeLinecap="round" />
                                 </svg>
@@ -132,7 +153,9 @@ export default function SubscriptionPage() {
                             variants={fadeInUp}
                             className="text-base sm:text-lg lg:text-xl text-slate-600 mb-10 max-w-2xl mx-auto leading-relaxed font-normal"
                         >
-                            {t.subscriptionPage.subtitle}
+                            {isDe
+                                ? "Fachgebiete & Sichtbarkeit erhöhen, um mehr Aufträge zu erhalten. Wählen Sie Ihr passendes Abonnement — jederzeit kündbar."
+                                : "Increase your specialties and search visibility to win more jobs. Choose the plan that fits your needs — cancel anytime."}
                         </motion.p>
 
                         {/* Toggle Switch */}
@@ -155,8 +178,8 @@ export default function SubscriptionPage() {
                                 <span className={cn("text-sm font-semibold transition-colors", isAnnual ? "text-slate-900 font-bold" : "text-slate-500")}>
                                     {t.subscriptionPage.yearly}
                                 </span>
-                                <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200 uppercase tracking-wide">
-                                    {t.subscriptionPage.savePercent}
+                                <span className="text-[10px] font-bold px-2.5 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200 uppercase tracking-wide">
+                                    {isDe ? "2 Monate geschenkt" : "2 months free"}
                                 </span>
                             </div>
                         </motion.div>
@@ -201,23 +224,28 @@ export default function SubscriptionPage() {
                                     <plan.icon className={cn("w-6 h-6", plan.isPopular ? "text-primary" : "text-slate-400")} />
                                 </div>
 
-                                <p className="text-slate-500 text-sm mb-6 h-10">{plan.description}</p>
+                                <p className="text-slate-500 text-sm mb-6 min-h-10">
+                                    {isDe ? plan.description : (DESC_EN[plan.description] || plan.description)}
+                                </p>
 
                                 <div className="mb-8">
                                     <div className="flex items-end gap-1">
                                         <span className="text-4xl font-black text-slate-900">
-                                            CHF {isAnnual ? plan.yearlyPrice : plan.monthlyPrice}
+                                            CHF {formatPlanPrice(isAnnual ? plan.yearlyPrice : plan.monthlyPrice)}
                                         </span>
                                         <span className="text-slate-500 font-medium mb-1">
-                                            /{isAnnual ? 'yr' : 'mo'}
+                                            /{isAnnual ? (isDe ? "Jahr" : "yr") : (isDe ? "Monat" : "mo")}
                                         </span>
                                     </div>
+                                    <p className="text-[11px] font-semibold text-slate-400 mt-1">
+                                        {isDe ? "Abonnement jederzeit kündbar." : "Cancel anytime."}
+                                    </p>
                                 </div>
 
                                 {activeTier === plan.name ? (
                                     <div className="w-full py-3 rounded-xl font-bold text-xs bg-emerald-50 text-emerald-700 border border-emerald-200 text-center mb-8 flex items-center justify-center gap-1.5">
                                         <Check className="w-4 h-4 text-emerald-600" />
-                                        <span>Active Current Plan</span>
+                                        <span>{isDe ? "Aktuelles Abo" : "Active Current Plan"}</span>
                                     </div>
                                 ) : (
                                     <button
@@ -239,7 +267,9 @@ export default function SubscriptionPage() {
                                                 : "bg-slate-50 hover:bg-slate-100 text-slate-900 border border-slate-200"
                                         )}
                                     >
-                                        {plan.monthlyPrice === 0 ? "Select Free Plan" : `Subscribe to ${plan.name}`}
+                                        {plan.monthlyPrice === 0
+                                            ? (isDe ? "Standard wählen" : "Select Free Plan")
+                                            : (isDe ? `${plan.name} wählen` : `Subscribe to ${plan.name}`)}
                                     </button>
                                 )}
 
@@ -249,13 +279,13 @@ export default function SubscriptionPage() {
                                         {plan.features.map((feature, i) => (
                                             <li key={i} className="flex items-start gap-3 text-sm text-slate-700">
                                                 <Check className="w-5 h-5 text-green-500 shrink-0" />
-                                                <span>{feature}</span>
+                                                <span>{isDe ? feature : (FEATURE_EN[feature] || feature)}</span>
                                             </li>
                                         ))}
                                         {plan.notIncluded.map((feature, i) => (
                                             <li key={i} className="flex items-start gap-3 text-sm text-slate-400">
                                                 <X className="w-5 h-5 text-slate-300 shrink-0" />
-                                                <span>{feature}</span>
+                                                <span>{isDe ? feature : (FEATURE_EN[feature] || feature)}</span>
                                             </li>
                                         ))}
                                     </ul>

@@ -16,6 +16,11 @@ import { PrimaryButton } from "@/components/PrimaryButton";
 import { cn, isStoredUpload } from "@/lib/utils";
 import { useTranslation } from "@/context/LanguageContext";
 import { apiRequest, ApiPage } from "@/lib/api";
+import {
+    localizeBookingStatus,
+    localizeServiceTitle,
+    localizeTimeSlot,
+} from "@/lib/localize";
 
 type RequestView = {
     id: string;
@@ -53,7 +58,8 @@ const money = (value: unknown) => {
 };
 
 export default function BookingRequestsProviderPage() {
-    const { t } = useTranslation();
+    const { t, language } = useTranslation();
+    const isDe = language === "DE";
     const [allRequests, setAllRequests] = useState<RequestView[]>([]);
     const [searchQuery, setSearchQuery] = useState("");
     const [busyId, setBusyId] = useState("");
@@ -70,19 +76,22 @@ export default function BookingRequestsProviderPage() {
                 return {
                     id: item._id,
                     code: `BK-${item._id.slice(-6).toUpperCase()}`,
-                    serviceName: item.serviceTitle || "Service",
-                    customerName: item.customerName || "Customer",
+                    serviceName: localizeServiceTitle(item.serviceTitle || "Service", language),
+                    customerName: localizeServiceTitle(item.customerName || "Customer", language),
                     customerAvatar: "",
-                    date: valid ? date.toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" }) : "Date not set",
-                    time: item.metadata?.timeSlot || (valid ? date.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" }) : ""),
+                    date: valid
+                        ? date.toLocaleDateString(isDe ? "de-CH" : "en-GB", { month: "short", day: "numeric", year: "numeric" })
+                        : (isDe ? "Datum nicht gesetzt" : "Date not set"),
+                    time: localizeTimeSlot(item.metadata?.timeSlot, language)
+                        || (valid ? date.toLocaleTimeString(isDe ? "de-CH" : "en-GB", { hour: "2-digit", minute: "2-digit" }) : ""),
                     amount: `${item.currency === "USD" ? "$" : "CHF "}${money(item.amount).toFixed(0)}`,
                     status: item.status || "pending",
-                    location: item.location || "Location not set",
-                    details: item.metadata?.notes || "No extra details.",
+                    location: item.location || (isDe ? "Ort nicht gesetzt" : "Location not set"),
+                    details: item.metadata?.notes || (isDe ? "Keine weiteren Details." : "No extra details."),
                 };
             }));
         }).catch(() => setAllRequests([]));
-    }, []);
+    }, [language, isDe]);
 
     const updateStatus = async (id: string, status: "confirmed" | "cancelled" | "completed") => {
         setBusyId(id);
@@ -115,7 +124,7 @@ export default function BookingRequestsProviderPage() {
                             <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 group-focus-within:text-[#17b9c1] transition-colors" />
                             <input
                                 type="text"
-                                placeholder="Search by Client or ID..."
+                                placeholder={isDe ? "Nach Kunde oder ID suchen..." : "Search by Client or ID..."}
                                 value={searchQuery}
                                 onChange={(e) => setSearchQuery(e.target.value)}
                                 className="w-full pl-12 pr-4 py-4 bg-slate-50/50 border-none rounded-2xl text-[14px] font-bold focus:outline-none focus:ring-4 focus:ring-[#17b9c1]/5 focus:bg-white transition-all placeholder:text-slate-300"
@@ -204,22 +213,58 @@ export default function BookingRequestsProviderPage() {
                                     </div>
 
                                     {/* Actions */}
-                                    <div className="lg:col-span-3 flex flex-col justify-center gap-3">
-                                        <PrimaryButton type="button" disabled={busyId === item.id || item.status === "confirmed"} onClick={() => updateStatus(item.id, "confirmed")} className="w-full py-4 rounded-2xl font-bold text-sm shadow-xl shadow-[#17b9c1]/20 cursor-pointer">
-                                            {item.status === "confirmed" ? "Accepted" : t.bookings.accept}
+                                    <div className="lg:col-span-3 flex flex-col justify-center gap-2.5">
+                                        <PrimaryButton type="button" disabled={busyId === item.id || item.status === "confirmed"} onClick={() => updateStatus(item.id, "confirmed")} className="w-full py-3.5 rounded-2xl font-bold text-sm shadow-xl shadow-[#17b9c1]/20 cursor-pointer">
+                                            {item.status === "confirmed" ? localizeBookingStatus("accepted", language, t) : t.bookings.accept}
                                         </PrimaryButton>
-                                        <button type="button" disabled={busyId === item.id || item.status === "cancelled" || item.status === "completed"} onClick={() => updateStatus(item.id, "cancelled")} className="w-full py-4 bg-slate-50 text-slate-500 font-bold text-sm rounded-2xl hover:bg-red-50 hover:text-red-500 transition-all border border-slate-100 cursor-pointer disabled:opacity-60">
-                                            {item.status === "cancelled" ? "Rejected" : t.bookings.reject}
+                                        {item.status === "pending" && (
+                                            <button
+                                                type="button"
+                                                disabled={busyId === item.id}
+                                                onClick={() => {
+                                                    const proposed = window.prompt(
+                                                        isDe
+                                                            ? "Gegenangebot (z.B. geschätzte Stunden oder Pauschalbetrag in CHF):"
+                                                            : "Counter-offer (e.g. estimated hours or lump sum in CHF):",
+                                                    );
+                                                    if (!proposed?.trim()) return;
+                                                    void apiRequest(`/bookings/${item.id}`, {
+                                                        method: "PATCH",
+                                                        body: JSON.stringify({
+                                                            payload: {
+                                                                counterOffer: proposed.trim(),
+                                                            },
+                                                        }),
+                                                    }).then(() => {
+                                                        setAllRequests((prev) =>
+                                                            prev.map((r) =>
+                                                                r.id === item.id
+                                                                    ? { ...r, payoutNote: `${isDe ? "Gegenangebot gesendet" : "Counter-offer sent"}: ${proposed.trim()}` }
+                                                                    : r,
+                                                            ),
+                                                        );
+                                                    }).catch(() => {});
+                                                }}
+                                                className="w-full py-3 bg-amber-50 text-amber-700 font-bold text-sm rounded-2xl hover:bg-amber-100 transition-all border border-amber-200 cursor-pointer"
+                                            >
+                                                {isDe ? "Gegenangebot" : "Counter-offer"}
+                                            </button>
+                                        )}
+                                        <button type="button" disabled={busyId === item.id || item.status === "cancelled" || item.status === "completed"} onClick={() => updateStatus(item.id, "cancelled")} className="w-full py-3.5 bg-slate-50 text-slate-500 font-bold text-sm rounded-2xl hover:bg-red-50 hover:text-red-500 transition-all border border-slate-100 cursor-pointer disabled:opacity-60">
+                                            {item.status === "cancelled" ? localizeBookingStatus("rejected", language, t) : t.bookings.reject}
                                         </button>
                                         {item.status === "confirmed" && (
-                                            <button type="button" disabled={busyId === item.id} onClick={() => updateStatus(item.id, "completed")} className="w-full py-4 bg-slate-900 text-white font-bold text-sm rounded-2xl cursor-pointer disabled:opacity-60">
-                                                Mark completed
+                                            <button type="button" disabled={busyId === item.id} onClick={() => updateStatus(item.id, "completed")} className="w-full py-3.5 bg-slate-900 text-white font-bold text-sm rounded-2xl cursor-pointer disabled:opacity-60">
+                                                {isDe ? "Als abgeschlossen markieren" : "Mark completed"}
                                             </button>
                                         )}
                                         {item.status === "completed" && (
-                                            <p className="text-center text-xs font-bold text-slate-400">Completed</p>
+                                            <p className="text-center text-xs font-bold text-slate-400">{localizeBookingStatus("completed", language, t)}</p>
                                         )}
                                         {item.payoutNote && <p className="text-xs leading-relaxed text-slate-500">{item.payoutNote}</p>}
+                                        <p className="text-[10px] text-slate-400 text-center">
+                                            {isDe ? "Annahme: 15% Gebühr · Ablehnung: kostenlos" : "Accept: 15% fee · Decline: free"}
+                                        </p>
                                     </div>
 
                                 </div>

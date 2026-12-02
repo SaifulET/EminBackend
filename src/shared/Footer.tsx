@@ -5,7 +5,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { Container } from "@/components/Container";
 import { motion, AnimatePresence } from "framer-motion";
-import { Phone, Mail, ArrowRight, Send, Sparkles } from "lucide-react";
+import { Phone, Mail, ArrowRight, Send, Sparkles, MessageSquarePlus, X } from "lucide-react";
 import { useTranslation } from "@/context/LanguageContext";
 import { apiRequest } from "@/lib/api";
 
@@ -61,13 +61,56 @@ const Twitter = ({ className }: { className?: string }) => (
 const COPYRIGHT_YEAR = 2026;
 
 export const Footer = () => {
-  const { t } = useTranslation();
+  const { t, language } = useTranslation();
+  const isDe = language === "DE";
   const [email, setEmail] = useState("");
   const [subscribed, setSubscribed] = useState(false);
   const [message, setMessage] = useState("");
   const [saving, setSaving] = useState(false);
   const [calling, setCalling] = useState(false);
+  const [feedbackOpen, setFeedbackOpen] = useState(false);
+  const [feedbackText, setFeedbackText] = useState("");
+  const [feedbackEmail, setFeedbackEmail] = useState("");
+  const [feedbackSent, setFeedbackSent] = useState(false);
+  const [feedbackSending, setFeedbackSending] = useState(false);
+  const [feedbackError, setFeedbackError] = useState("");
   const phoneHref = `tel:${t.footer.phone.replace(/[^\d+]/g, "")}`;
+
+  const handleFeedbackSubmit = async (event: FormEvent) => {
+    event.preventDefault();
+    if (!feedbackText.trim()) return;
+    setFeedbackError("");
+    setFeedbackSending(true);
+    try {
+      await apiRequest("/support-tickets/help", {
+        method: "POST",
+        body: JSON.stringify({
+          subject: isDe ? "Feedback / Verbesserungsvorschlag" : "Feedback / Improvement Suggestion",
+          category: "FEEDBACK",
+          email: feedbackEmail.trim() || undefined,
+          message: feedbackText.trim(),
+        }),
+      });
+      setFeedbackSent(true);
+      setFeedbackText("");
+      setFeedbackEmail("");
+      window.setTimeout(() => {
+        setFeedbackSent(false);
+        setFeedbackOpen(false);
+      }, 2200);
+    } catch (error) {
+      setFeedbackSent(false);
+      setFeedbackError(
+        error instanceof Error
+          ? error.message
+          : isDe
+            ? "Feedback konnte nicht gesendet werden. Bitte geben Sie eine E-Mail-Adresse an oder melden Sie sich an."
+            : "Could not send feedback. Please enter an email address or sign in.",
+      );
+    } finally {
+      setFeedbackSending(false);
+    }
+  };
 
   const handleSubscribe = async (event: FormEvent) => {
     event.preventDefault();
@@ -106,6 +149,7 @@ export const Footer = () => {
     [t.footer.support]: [
       { name: t.footer.helpCenter, href: "/help" },
       { name: t.footer.faqs, href: "/faq" },
+      { name: isDe ? "Webseite verbessern & bewerten" : "Improve & rate website", href: "/feedback" },
       { name: t.footer.termsOfService, href: "/terms" },
       { name: t.footer.privacyPolicy, href: "/privacy" },
     ],
@@ -299,7 +343,7 @@ export const Footer = () => {
         </div>
 
         {/* Bottom Bar */}
-        <div className="pt-10 border-t border-white/5 flex flex-col md:flex-row justify-between items-center gap-8 text-[13px] font-medium text-slate-500">
+        <div className="pt-10 border-t border-white/5 flex flex-col md:flex-row justify-between items-center gap-6 text-[13px] font-medium text-slate-500">
           <div className="flex flex-col md:flex-row items-center gap-2 md:gap-6">
             <p>
               &copy; {COPYRIGHT_YEAR} Odaboo Service Marketplace.{" "}
@@ -307,7 +351,15 @@ export const Footer = () => {
             </p>
           </div>
 
-          <div className="flex items-center gap-8">
+          <div className="flex flex-wrap items-center justify-center gap-6">
+            <button
+              type="button"
+              onClick={() => setFeedbackOpen(true)}
+              className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-primary/15 hover:bg-primary/25 text-primary border border-primary/30 text-xs font-bold transition-colors cursor-pointer"
+            >
+              <MessageSquarePlus className="w-4 h-4" />
+              <span>{isDe ? "Feedback / Verbesserungsvorschläge" : "Feedback & Suggestions"}</span>
+            </button>
             {[
               { name: t.footer.terms, href: "/terms" },
               { name: t.footer.privacy, href: "/privacy" },
@@ -327,6 +379,84 @@ export const Footer = () => {
           </div>
         </div>
       </Container>
+
+      <AnimatePresence>
+        {feedbackOpen && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4"
+            onClick={() => setFeedbackOpen(false)}
+          >
+            <motion.div
+              initial={{ opacity: 0, scale: 0.96, y: 12 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.96, y: 12 }}
+              onClick={(e) => e.stopPropagation()}
+              className="bg-white text-slate-900 rounded-3xl max-w-md w-full p-6 sm:p-8 shadow-2xl border border-slate-100"
+            >
+              <div className="flex items-center justify-between mb-4">
+                <h3 className="text-lg font-black text-slate-900">
+                  {isDe ? "Feedback & Verbesserungsvorschläge" : "Feedback & Suggestions"}
+                </h3>
+                <button
+                  type="button"
+                  onClick={() => setFeedbackOpen(false)}
+                  className="p-2 rounded-xl hover:bg-slate-100 text-slate-400 hover:text-slate-700 cursor-pointer"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+              {feedbackSent ? (
+                <div className="py-8 text-center">
+                  <p className="text-base font-bold text-emerald-600 mb-1">
+                    {isDe ? "Vielen Dank für Ihr Feedback!" : "Thank you for your feedback!"}
+                  </p>
+                  <p className="text-xs text-slate-500">
+                    {isDe ? "Wir prüfen Ihren Vorschlag so schnell wie möglich." : "We will review your suggestion shortly."}
+                  </p>
+                </div>
+              ) : (
+                <form onSubmit={handleFeedbackSubmit} className="space-y-4">
+                  <p className="text-xs text-slate-500 leading-relaxed">
+                    {isDe
+                      ? "Haben Sie eine Idee oder einen Verbesserungsvorschlag für Odaboo? Schreiben Sie uns direkt."
+                      : "Have an idea or suggestion to improve Odaboo? Let us know directly."}
+                  </p>
+                  <input
+                    type="email"
+                    value={feedbackEmail}
+                    onChange={(e) => setFeedbackEmail(e.target.value)}
+                    placeholder={isDe ? "Ihre E-Mail (erforderlich falls nicht angemeldet)" : "Your email (required if signed out)"}
+                    className="w-full px-4 py-3 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary"
+                  />
+                  <textarea
+                    rows={4}
+                    required
+                    value={feedbackText}
+                    onChange={(e) => setFeedbackText(e.target.value)}
+                    placeholder={isDe ? "Ihr Feedback oder Verbesserungsvorschlag..." : "Your feedback or suggestion..."}
+                    className="w-full px-4 py-3 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary resize-none"
+                  />
+                  {feedbackError && (
+                    <p className="text-xs font-bold text-red-600">{feedbackError}</p>
+                  )}
+                  <button
+                    type="submit"
+                    disabled={feedbackSending}
+                    className="w-full py-3 rounded-xl bg-primary hover:bg-primary/90 text-white text-sm font-bold transition-colors cursor-pointer disabled:opacity-60"
+                  >
+                    {feedbackSending
+                      ? (isDe ? "Wird gesendet..." : "Sending...")
+                      : (isDe ? "Feedback absenden" : "Submit Feedback")}
+                  </button>
+                </form>
+              )}
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </footer>
   );
 };

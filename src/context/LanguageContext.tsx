@@ -10,19 +10,24 @@ interface LanguageContextType {
 }
 
 const LanguageContext = createContext<LanguageContextType>({
-  language: "EN",
+  language: "DE",
   setLanguage: () => {},
-  t: translations.EN,
+  t: translations.DE,
 });
 
+function applyDocumentLanguage(lang: Language) {
+  if (typeof document === "undefined") return;
+  document.documentElement.lang = lang === "DE" ? "de" : "en";
+}
+
 export function LanguageProvider({ children }: { children: React.ReactNode }) {
-  const [language, setLanguageState] = useState<Language>("EN");
+  const [language, setLanguageState] = useState<Language>("DE");
 
   useEffect(() => {
     const saved = localStorage.getItem("odaboo_lang") as Language | null;
-    if (saved === "EN" || saved === "DE") {
-      setLanguageState(saved);
-    }
+    const next = saved === "EN" || saved === "DE" ? saved : "DE";
+    setLanguageState(next);
+    applyDocumentLanguage(next);
 
     // Clean any third-party browser extension attributes to keep DOM pristine
     try {
@@ -37,12 +42,17 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
     } catch {}
   }, []);
 
+  useEffect(() => {
+    applyDocumentLanguage(language);
+  }, [language]);
+
   const setLanguage = (lang: Language) => {
     setLanguageState(lang);
     localStorage.setItem("odaboo_lang", lang);
+    applyDocumentLanguage(lang);
   };
 
-  const t = translations[language] || translations.EN;
+  const t = translations[language] || translations.DE;
 
   return (
     <LanguageContext.Provider value={{ language, setLanguage, t }}>

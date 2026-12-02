@@ -1,10 +1,12 @@
 "use client";
 
 import React, { useState, useMemo, useEffect, Suspense } from 'react';
+import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { motion, AnimatePresence, Variants } from 'framer-motion';
-import { Search, Sparkles, SlidersHorizontal, Info, Tag } from 'lucide-react';
+import { Search, Sparkles, SlidersHorizontal, Tag, MapPin, Star, Clock, Plus, X, User } from 'lucide-react';
 import { CTASection } from '@/sections/CTASection';
+import { HowItWorks } from '@/sections/HowItWorks';
 import { Container } from '@/components/Container';
 import { MAIN_CATEGORIES } from '@/data/categoriesData';
 import { cn } from '@/lib/utils';
@@ -12,6 +14,7 @@ import { useTranslation } from '@/context/LanguageContext';
 import { BookServiceModal } from '@/components/BookServiceModal';
 import { apiRequest, ApiPage } from '@/lib/api';
 import { expandSearchTerms, matchesSearch, resolveCategoryKey } from '@/lib/service-search';
+import { localizeServiceCategory, localizeServiceTitle } from '@/lib/localize';
 import { PaginationControls } from '@/components/PaginationControls';
 
 const SERVICES_PER_PAGE = 9;
@@ -40,6 +43,12 @@ type ServiceApiItem = {
     image?: string;
     providerId?: string;
     providerName?: string;
+    location?: string;
+    radiusKm?: number;
+    availability?: string;
+    rating?: number;
+    reviewsCount?: number;
+    createdAt?: string;
 };
 
 type ServiceView = {
@@ -55,24 +64,27 @@ type ServiceView = {
     image: string;
     providerId?: string;
     providerName?: string;
+    location?: string;
+    radiusKm?: number;
+    availability?: string;
+    rating?: number;
+    reviewsCount?: number;
 };
 
 type CategoryOption = { key: string; label: string };
 
-// --- Animations ---
 const fadeInUp: Variants = {
     initial: { opacity: 0, y: 20 },
     animate: { opacity: 1, y: 0 },
     exit: { opacity: 0, y: -20 }
 };
 
-// --- Components ---
-
 const SearchSection = ({ term, onChange, onSubmit }: { term: string; onChange: (term: string) => void; onSubmit: () => void }) => {
-    const { t } = useTranslation();
+    const { t, language } = useTranslation();
+    const isDe = language === "DE";
 
     return (
-        <section className="relative pt-28 pb-20 lg:pt-36 lg:pb-24 overflow-hidden bg-gradient-to-b from-slate-50/80 via-white to-slate-50/50 border-b border-slate-100/80">
+        <section className="relative pt-28 pb-16 lg:pt-36 lg:pb-20 overflow-hidden bg-gradient-to-b from-slate-50/80 via-white to-slate-50/50 border-b border-slate-100/80">
             <div className="absolute inset-0 bg-[linear-gradient(to_right,#00000008_1px,transparent_1px),linear-gradient(to_bottom,#00000008_1px,transparent_1px)] bg-[size:4rem_4rem] [mask-image:radial-gradient(ellipse_60%_50%_at_50%_0%,#000_70%,transparent_100%)] pointer-events-none" />
 
             <Container className="relative z-10 text-center">
@@ -80,30 +92,33 @@ const SearchSection = ({ term, onChange, onSubmit }: { term: string; onChange: (
                     initial={{ opacity: 0, y: 30 }}
                     animate={{ opacity: 1, y: 0 }}
                     transition={{ duration: 0.6 }}
-                    className="max-w-4xl mx-auto mb-10"
+                    className="max-w-4xl mx-auto mb-8"
                 >
-                    <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-primary/10 text-primary text-xs font-bold mb-6 border border-primary/25 shadow-xs">
+                    <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-primary/10 text-primary text-xs font-bold mb-5 border border-primary/25 shadow-xs">
                         <Sparkles className="w-4 h-4 text-primary" />
-                        <span>{t.servicesPage.badge}</span>
+                        <span>{isDe ? "Dienstleistungsverzeichnis" : "Service Directory"}</span>
                     </div>
-                    <h1 className="text-4xl sm:text-6xl lg:text-7xl font-black text-slate-900 mb-6 tracking-tight leading-[1.1]">
-                        {t.servicesPage.title}{" "}
-                        <span className="text-primary relative inline-block">
-                            {t.servicesPage.titleHighlight}
-                            <svg className="absolute -bottom-2 left-0 w-full h-2.5 text-primary/30" viewBox="0 0 100 10" preserveAspectRatio="none">
-                                <path d="M0 5 Q 50 10 100 5" stroke="currentColor" strokeWidth="3" fill="none" strokeLinecap="round" />
-                            </svg>
-                        </span>
+                    <h1 className="text-4xl sm:text-5xl lg:text-6xl font-black text-slate-900 mb-5 tracking-tight leading-[1.1]">
+                        {isDe ? "Dienstleistungsverzeichnis" : "Service Directory"}
                     </h1>
-                    <p className="text-base sm:text-lg lg:text-xl text-slate-600 max-w-2xl mx-auto leading-relaxed font-normal">
-                        {t.servicesPage.subtitle}
+                    <p className="text-base sm:text-lg text-slate-600 max-w-2xl mx-auto leading-relaxed font-normal mb-6">
+                        {isDe
+                            ? "Veröffentlichen Sie Ihre eigene Dienstleistung oder durchstöbern Sie die Dienstleistungsliste nach einer passenden Dienstleistung die Sie benötigen."
+                            : "Publish your own service or browse the service directory to find the specialist you need."}
                     </p>
+                    <Link
+                        href="/manage_services"
+                        className="inline-flex items-center gap-2 px-6 py-3 rounded-2xl bg-slate-900 hover:bg-slate-800 text-white text-sm font-bold shadow-md transition-all"
+                    >
+                        <Plus className="w-4 h-4" />
+                        <span>{isDe ? "Dienstleistung veröffentlichen" : "Publish a Service"}</span>
+                    </Link>
                 </motion.div>
 
                 <motion.div
                     initial={{ opacity: 0, y: 20 }}
                     animate={{ opacity: 1, y: 0 }}
-                    transition={{ duration: 0.6, delay: 0.2 }}
+                    transition={{ duration: 0.6, delay: 0.15 }}
                     className="max-w-4xl mx-auto text-left"
                 >
                     <div className="relative group p-2.5 bg-white shadow-xl shadow-slate-200/50 rounded-2xl sm:rounded-3xl border border-slate-200/90">
@@ -135,50 +150,97 @@ const SearchSection = ({ term, onChange, onSubmit }: { term: string; onChange: (
     );
 };
 
-const ServiceCard = ({ service, onBook }: { service: ServiceView; onBook?: (service: ServiceView) => void }) => {
-    const { t, language } = useTranslation();
+const ServiceCard = ({
+    service,
+    onInspect,
+    onBook,
+}: {
+    service: ServiceView;
+    onInspect: (service: ServiceView) => void;
+    onBook: (service: ServiceView) => void;
+}) => {
+    const { language } = useTranslation();
     const isDe = language === "DE";
 
     return (
         <motion.div
             variants={fadeInUp}
-            whileHover={{ y: -6 }}
-            className="bg-white rounded-2xl border border-slate-200/80 overflow-hidden shadow-2xs hover:shadow-lg transition-all duration-300 group flex flex-col"
+            whileHover={{ y: -4 }}
+            onClick={() => onInspect(service)}
+            className="bg-white rounded-2xl border border-slate-200/80 overflow-hidden shadow-2xs hover:shadow-lg transition-all duration-300 group flex flex-col cursor-pointer"
         >
-            <div className="relative h-60 w-full overflow-hidden bg-slate-100">
+            <div className="relative h-48 w-full overflow-hidden bg-slate-100">
                 <img
                     src={service.image || "https://images.unsplash.com/photo-1581578731548-c64695cc6952?q=80&w=800&auto=format&fit=crop"}
-                    alt={service.title}
+                    alt={localizeServiceTitle(service.title, language)}
                     className="h-full w-full object-cover group-hover:scale-105 transition-transform duration-500"
                 />
-                <div className="absolute inset-0 bg-gradient-to-t from-slate-950/40 via-transparent to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300" />
-                <div className="absolute top-3.5 left-3.5">
-                    <span className="px-3 py-1 rounded-full bg-white/95 backdrop-blur-md shadow-xs text-xs font-bold text-slate-900 uppercase tracking-wider border border-slate-100">
-                        {service.category}
+                <div className="absolute top-3 left-3 right-3 flex items-center justify-between gap-2">
+                    <span className="inline-block max-w-[75%] truncate px-3 py-1 rounded-full bg-white/95 backdrop-blur-md shadow-xs text-[10px] font-bold text-slate-900 uppercase tracking-wider border border-slate-100">
+                        {localizeServiceCategory(service.category, language)}
                     </span>
                 </div>
             </div>
-            <div className="p-6 flex-1 flex flex-col justify-between">
-                <div>
-                    <h3 className="text-xl font-bold text-slate-900 mb-2 group-hover:text-primary transition-colors duration-200 line-clamp-1">
-                        {service.title}
+
+            <div className="p-5 flex-1 flex flex-col justify-between space-y-3">
+                <div className="space-y-2">
+                    <h3 className="text-lg font-black text-slate-900 group-hover:text-primary transition-colors line-clamp-2">
+                        {localizeServiceTitle(service.title, language)}
                     </h3>
-                    <div className="text-sm font-extrabold text-[#17b9c1] mb-2">
-                        {isDe ? `Ab ${service.priceCHF || 45} CHF/Std.` : `From CHF ${service.priceCHF || 45}/hr`}
-                    </div>
+
+                    {(service.location || service.availability) && (
+                        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs font-semibold text-slate-500">
+                            {service.location && (
+                                <span className="inline-flex items-center gap-1">
+                                    <MapPin className="w-3.5 h-3.5 text-primary" />
+                                    {service.location}{service.radiusKm ? ` · ${service.radiusKm} km` : ""}
+                                </span>
+                            )}
+                            {service.availability && (
+                                <span className="inline-flex items-center gap-1">
+                                    <Clock className="w-3.5 h-3.5 text-slate-400" />
+                                    {service.availability}
+                                </span>
+                            )}
+                        </div>
+                    )}
+
+                    <p className="text-xs text-slate-500 leading-relaxed line-clamp-3">
+                        {service.description || (isDe
+                            ? "Zuverlässige Ausführung durch geprüfte Fachkräfte in Ihrer Region."
+                            : "Reliable execution by vetted local professionals in your region.")}
+                    </p>
                 </div>
-                <div className="pt-4 mt-4 border-t border-slate-100 space-y-3">
-                    <div className="flex w-full items-center justify-center gap-2 rounded-xl border border-slate-100 bg-slate-50 px-3 py-2">
-                        <div className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-                        <span className="text-center text-xs font-semibold leading-snug text-slate-600">
-                            {service.providers || 15} {t.servicesPage.expertsAvailable}
-                        </span>
+
+                <div className="pt-3 border-t border-slate-100 space-y-3">
+                    <div className="flex items-center justify-between gap-2">
+                        {typeof service.rating === "number" && service.rating > 0 ? (
+                            <div className="flex items-center gap-1.5 text-xs font-bold text-slate-700">
+                                <Star className="w-3.5 h-3.5 text-amber-400 fill-amber-400" />
+                                <span>{service.rating.toFixed(1)}</span>
+                                {typeof service.reviewsCount === "number" && service.reviewsCount > 0 && (
+                                    <span className="text-slate-400 font-medium">({service.reviewsCount})</span>
+                                )}
+                            </div>
+                        ) : (
+                            <span className="text-xs font-semibold text-slate-400">
+                                {isDe ? "Noch keine Bewertungen" : "No reviews yet"}
+                            </span>
+                        )}
+                        <div className="text-sm font-black text-primary">
+                            CHF {service.priceCHF || 45} / {isDe ? "Std." : "hr"}
+                        </div>
                     </div>
+
                     <button
-                        onClick={() => onBook && onBook(service)}
-                        className="w-full rounded-xl bg-primary px-5 py-3 text-sm font-bold text-white shadow-xs shadow-primary/20 transition-all duration-200 hover:bg-primary/90 cursor-pointer"
+                        type="button"
+                        onClick={(e) => {
+                            e.stopPropagation();
+                            onBook(service);
+                        }}
+                        className="w-full rounded-xl bg-primary px-4 py-2.5 text-xs font-bold text-white shadow-xs shadow-primary/20 transition-all hover:bg-primary/90 cursor-pointer"
                     >
-                        {isDe ? "Jetzt Buchen" : "Book Now"}
+                        {isDe ? "Dienstleistung anfragen" : "Request Service"}
                     </button>
                 </div>
             </div>
@@ -190,25 +252,38 @@ const Sidebar = ({
     categories,
     selectedCategories,
     onToggleCategory,
-    onClear
+    locationFilter,
+    onLocationChange,
+    minRate,
+    maxRate,
+    onMinRateChange,
+    onMaxRateChange,
+    onClear,
 }: {
     categories: CategoryOption[];
     selectedCategories: string[];
     onToggleCategory: (category: string) => void;
+    locationFilter: string;
+    onLocationChange: (v: string) => void;
+    minRate: string;
+    maxRate: string;
+    onMinRateChange: (v: string) => void;
+    onMaxRateChange: (v: string) => void;
     onClear: () => void;
 }) => {
     const { t, language } = useTranslation();
     const isDe = language === "DE";
+    const hasFilters = selectedCategories.length > 0 || Boolean(locationFilter.trim()) || Boolean(minRate) || Boolean(maxRate);
 
     return (
-        <div className="w-full lg:w-80 flex-shrink-0">
-            <div className="sticky top-28 space-y-6">
-                <div className="flex items-center justify-between mb-1">
+        <div className="w-full lg:w-72 flex-shrink-0">
+            <div className="sticky top-28 space-y-5">
+                <div className="flex items-center justify-between">
                     <div className="flex items-center gap-2 text-slate-900 font-bold text-lg">
                         <SlidersHorizontal className="w-4 h-4 text-primary" />
                         <span>{t.servicesPage.filters}</span>
                     </div>
-                    {selectedCategories.length > 0 && (
+                    {hasFilters && (
                         <button
                             onClick={onClear}
                             className="text-xs font-bold text-primary hover:text-primary/80 underline underline-offset-4 cursor-pointer"
@@ -218,42 +293,67 @@ const Sidebar = ({
                     )}
                 </div>
 
-                <div className="p-6 bg-white rounded-2xl border border-slate-200/80 shadow-2xs">
-                    <h4 className="text-slate-900 font-bold mb-5 flex items-center justify-between text-sm">
-                        <span>{t.servicesPage.categoriesTitle}</span>
-                        <span className="text-xs text-primary font-semibold">
-                            {categories.length} {isDe ? "Kategorien" : "Categories"}
-                        </span>
-                    </h4>
-                    <div className="space-y-3 max-h-[480px] overflow-y-auto pr-1">
-                        {categories.map((cat) => {
-                            const catName = cat.label;
-                            const isSelected = selectedCategories.includes(cat.key);
+                {/* Location & Hourly Rate */}
+                <div className="p-5 bg-white rounded-2xl border border-slate-200/80 shadow-2xs space-y-4">
+                    <div>
+                        <label className="block text-xs font-bold text-slate-700 mb-1.5">
+                            {isDe ? "Ortschaft / PLZ" : "Location / ZIP"}
+                        </label>
+                        <input
+                            type="text"
+                            value={locationFilter}
+                            onChange={(e) => onLocationChange(e.target.value)}
+                            placeholder={isDe ? "z.B. 8001 Zürich" : "e.g. Zurich"}
+                            className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-medium bg-slate-50 focus:bg-white focus:outline-none focus:border-primary"
+                        />
+                    </div>
+                    <div>
+                        <label className="block text-xs font-bold text-slate-700 mb-1.5">
+                            {isDe ? "Stundensatz (CHF / Std.)" : "Hourly Rate (CHF / hr)"}
+                        </label>
+                        <div className="grid grid-cols-2 gap-2">
+                            <input
+                                type="number"
+                                min={0}
+                                value={minRate}
+                                onChange={(e) => onMinRateChange(e.target.value)}
+                                placeholder={isDe ? "Von" : "Min"}
+                                className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-medium bg-slate-50 focus:bg-white focus:outline-none focus:border-primary"
+                            />
+                            <input
+                                type="number"
+                                min={0}
+                                value={maxRate}
+                                onChange={(e) => onMaxRateChange(e.target.value)}
+                                placeholder={isDe ? "Bis" : "Max"}
+                                className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-medium bg-slate-50 focus:bg-white focus:outline-none focus:border-primary"
+                            />
+                        </div>
+                    </div>
+                </div>
 
+                {/* Categories / Specializations */}
+                <div className="p-5 bg-white rounded-2xl border border-slate-200/80 shadow-2xs">
+                    <h4 className="text-slate-900 font-bold mb-4 flex items-center justify-between text-sm">
+                        <span>{isDe ? "Kategorien / Fachbereiche" : "Categories / Specialties"}</span>
+                        <span className="text-xs text-primary font-semibold">{categories.length}</span>
+                    </h4>
+                    <div className="space-y-2.5 max-h-[360px] overflow-y-auto pr-1">
+                        {categories.map((cat) => {
+                            const isSelected = selectedCategories.includes(cat.key);
                             return (
                                 <label key={cat.key} className="flex items-center gap-3 cursor-pointer group select-none">
-                                    <div className="relative flex items-center">
-                                        <input
-                                            type="checkbox"
-                                            className="peer appearance-none w-5 h-5 rounded-md border-2 border-slate-200 checked:bg-primary checked:border-primary transition-all duration-200 cursor-pointer"
-                                            checked={isSelected}
-                                            onChange={() => onToggleCategory(cat.key)}
-                                        />
-                                        <motion.div
-                                            initial={false}
-                                            animate={isSelected ? { scale: 1, opacity: 1 } : { scale: 0, opacity: 0 }}
-                                            className="absolute inset-0 flex items-center justify-center pointer-events-none"
-                                        >
-                                            <svg className="w-3 h-3 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="4">
-                                                <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
-                                            </svg>
-                                        </motion.div>
-                                    </div>
+                                    <input
+                                        type="checkbox"
+                                        className="w-4 h-4 rounded border-slate-300 text-primary accent-primary cursor-pointer"
+                                        checked={isSelected}
+                                        onChange={() => onToggleCategory(cat.key)}
+                                    />
                                     <span className={cn(
-                                        "text-xs sm:text-sm font-medium transition-all duration-200 line-clamp-1",
-                                        isSelected ? "text-primary font-bold translate-x-0.5" : "text-slate-600 group-hover:text-slate-900"
+                                        "text-xs font-medium transition-colors line-clamp-1",
+                                        isSelected ? "text-primary font-bold" : "text-slate-600 group-hover:text-slate-900"
                                     )}>
-                                        {catName}
+                                        {cat.label}
                                     </span>
                                 </label>
                             );
@@ -261,25 +361,18 @@ const Sidebar = ({
                     </div>
                 </div>
 
-                {/* Swiss Franc Notice Card */}
-                <div className="p-6 bg-slate-900 rounded-2xl text-white shadow-xs border border-slate-800">
+                <div className="p-5 bg-slate-900 rounded-2xl text-white shadow-xs border border-slate-800">
                     <div className="flex items-center gap-2 mb-2">
                         <Tag className="w-4 h-4 text-[#17b9c1]" />
-                        <h5 className="font-bold text-sm">
-                            {isDe ? "Preise in Schweizer Franken (CHF)" : "Prices in Swiss Francs (CHF)"}
+                        <h5 className="font-bold text-xs">
+                            {isDe ? "Transparente Vermittlungsgebühr" : "Transparent Platform Fee"}
                         </h5>
                     </div>
-                    <p className="text-slate-400 text-xs mb-4 leading-relaxed">
+                    <p className="text-slate-400 text-xs leading-relaxed">
                         {isDe
-                            ? "Alle Stundensätze und Festpreisangebote verstehen sich in CHF mit Treuhandschutz."
-                            : "All hourly rates and fixed contracts are guaranteed in CHF with full escrow protection."}
+                            ? "Bei Annahme einer Dienstleistung gelten 15% Vermittlungsgebühr auf den Stundensatz. Bei Ablehnung entstehen keine Kosten."
+                            : "15% service commission applies only when a booking is accepted. Declined requests have no fee."}
                     </p>
-                    <a
-                        href={`tel:${t.footer.phone.replace(/[^\d+]/g, "")}`}
-                        className="block w-full py-2.5 bg-white/10 hover:bg-white/15 text-white rounded-xl text-xs font-bold transition-all border border-white/10 cursor-pointer text-center"
-                    >
-                        {t.footer.callUs}
-                    </a>
                 </div>
             </div>
         </div>
@@ -302,13 +395,16 @@ const ServicesPage = () => {
 
     const [selectedCategories, setSelectedCategories] = useState<string[]>(() => categoriesFromParams(searchParams));
     const [searchTerm, setSearchTerm] = useState(() => searchParams.get('q') ?? '');
+    const [locationFilter, setLocationFilter] = useState(() => searchParams.get('location') ?? '');
+    const [minRate, setMinRate] = useState('');
+    const [maxRate, setMaxRate] = useState('');
     const [syncedParamsKey, setSyncedParamsKey] = useState(paramsKey);
 
-    // Footer/header links navigate to /services?q=… while this page is already mounted, so re-read the URL when it changes.
     if (paramsKey !== syncedParamsKey) {
         setSyncedParamsKey(paramsKey);
         setSelectedCategories(categoriesFromParams(searchParams));
         setSearchTerm(searchParams.get('q') ?? '');
+        setLocationFilter(searchParams.get('location') ?? '');
     }
 
     const updateUrl = (nextTerm: string, nextCategories: string[]) => {
@@ -318,6 +414,8 @@ const ServicesPage = () => {
         const query = params.toString();
         router.replace(query ? `${pathname}?${query}` : pathname, { scroll: false });
     };
+
+    const [detailService, setDetailService] = useState<ServiceView | null>(null);
     const [bookingService, setBookingService] = useState<ServiceView | null>(null);
     const [isBookingOpen, setIsBookingOpen] = useState(false);
     const [services, setServices] = useState<ServiceView[]>([]);
@@ -337,19 +435,23 @@ const ServicesPage = () => {
                     description: item.description,
                     serviceType: item.category || "General",
                     providers: item.providers ?? 1,
-                    priceCHF: toNumber(item.price, 0),
-                    price: toNumber(item.price, 0),
+                    priceCHF: toNumber(item.price, 45),
+                    price: toNumber(item.price, 45),
                     image: item.images?.[0] || item.image || "https://images.unsplash.com/photo-1581578731548-c64695cc6952?q=80&w=800&auto=format&fit=crop",
                     providerId: item.providerId,
                     providerName: item.providerName,
+                    location: item.location || undefined,
+                    radiusKm: typeof item.radiusKm === "number" ? item.radiusKm : undefined,
+                    availability: item.availability || undefined,
+                    rating: typeof item.rating === "number" ? item.rating : undefined,
+                    reviewsCount: typeof item.reviewsCount === "number" ? item.reviewsCount : undefined,
                 })));
             })
             .catch(() => setServices([]))
             .finally(() => mounted && setIsLoading(false));
-        return () => {
-            mounted = false;
-        };
-    }, []);
+
+        return () => { mounted = false; };
+    }, [isDe]);
 
     const categoriesList = useMemo<CategoryOption[]>(() => {
         return MAIN_CATEGORIES.map((c) => ({ key: c.key, label: isDe ? c.nameDe : c.nameEn }));
@@ -366,16 +468,34 @@ const ServicesPage = () => {
     const handleClearFilters = () => {
         setSelectedCategories([]);
         setSearchTerm('');
+        setLocationFilter('');
+        setMinRate('');
+        setMaxRate('');
         updateUrl('', []);
     };
 
     const filteredServices = useMemo(() => {
         const terms = expandSearchTerms(searchTerm);
-        return services.filter(service =>
-            (selectedCategories.length === 0 || (service.categoryKey !== undefined && selectedCategories.includes(service.categoryKey))) &&
-            matchesSearch([service.title, service.category, service.serviceType, service.description], terms)
-        );
-    }, [selectedCategories, searchTerm, services]);
+        const loc = locationFilter.trim().toLowerCase();
+        const min = minRate ? Number(minRate) : null;
+        const max = maxRate ? Number(maxRate) : null;
+
+        return services.filter(service => {
+            if (selectedCategories.length > 0 && (!service.categoryKey || !selectedCategories.includes(service.categoryKey))) {
+                return false;
+            }
+            if (!matchesSearch([service.title, service.category, service.serviceType, service.description], terms)) {
+                return false;
+            }
+            if (loc && !(service.location || "").toLowerCase().includes(loc)) {
+                return false;
+            }
+            if (min !== null && service.priceCHF < min) return false;
+            if (max !== null && service.priceCHF > max) return false;
+            return true;
+        });
+    }, [selectedCategories, searchTerm, locationFilter, minRate, maxRate, services]);
+
     const totalPages = Math.ceil(filteredServices.length / SERVICES_PER_PAGE);
     const paginatedServices = filteredServices.slice(
         (currentPage - 1) * SERVICES_PER_PAGE,
@@ -384,9 +504,7 @@ const ServicesPage = () => {
 
     useEffect(() => {
         setCurrentPage(1);
-    }, [selectedCategories, searchTerm]);
-
-    const activeCategoryLabels = categoriesList.filter((c) => selectedCategories.includes(c.key)).map((c) => c.label);
+    }, [selectedCategories, searchTerm, locationFilter, minRate, maxRate]);
 
     return (
         <div className="min-h-screen bg-[#fafbfc]">
@@ -397,43 +515,36 @@ const ServicesPage = () => {
                     onSubmit={() => updateUrl(searchTerm, selectedCategories)}
                 />
 
-                <div className="pb-32">
+                <div className="py-14">
                     <Container>
-                        <div className="flex flex-col lg:flex-row gap-12 lg:gap-16">
+                        <div className="flex flex-col lg:flex-row gap-10">
                             <Sidebar
                                 categories={categoriesList}
                                 selectedCategories={selectedCategories}
                                 onToggleCategory={handleToggleCategory}
+                                locationFilter={locationFilter}
+                                onLocationChange={setLocationFilter}
+                                minRate={minRate}
+                                maxRate={maxRate}
+                                onMinRateChange={setMinRate}
+                                onMaxRateChange={setMaxRate}
                                 onClear={handleClearFilters}
                             />
 
                             <div className="flex-grow">
-                                {(searchTerm.trim() || activeCategoryLabels.length > 0) && !isLoading && (
-                                    <div className="mb-6 flex flex-wrap items-center gap-2 text-sm text-slate-600">
-                                        <span className="font-semibold">
-                                            {isDe ? `${filteredServices.length} Ergebnisse für` : `${filteredServices.length} result${filteredServices.length === 1 ? '' : 's'} for`}
-                                        </span>
-                                        {searchTerm.trim() && (
-                                            <span className="px-3 py-1 rounded-full bg-primary/10 text-primary font-bold">&ldquo;{searchTerm.trim()}&rdquo;</span>
-                                        )}
-                                        {activeCategoryLabels.map((label) => (
-                                            <span key={label} className="px-3 py-1 rounded-full bg-slate-100 text-slate-700 font-bold">{label}</span>
-                                        ))}
-                                        <button onClick={handleClearFilters} className="ml-1 text-xs font-bold text-primary underline underline-offset-4 cursor-pointer">
-                                            {t.servicesPage.clearAll}
-                                        </button>
-                                    </div>
-                                )}
                                 {isLoading ? (
                                     <div className="text-center py-20 bg-white rounded-3xl border border-slate-200/80 p-8 shadow-2xs">
-                                        <p className="text-slate-500 text-sm font-semibold">Loading services...</p>
+                                        <p className="text-slate-500 text-sm font-semibold">
+                                            {isDe ? "Dienstleistungen werden geladen..." : "Loading services..."}
+                                        </p>
                                     </div>
                                 ) : filteredServices.length > 0 ? (
-                                    <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6 sm:gap-8">
+                                    <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
                                         {paginatedServices.map(service => (
                                             <ServiceCard
                                                 key={service.id}
                                                 service={service}
+                                                onInspect={(srv) => setDetailService(srv)}
                                                 onBook={(srv) => {
                                                     setBookingService(srv);
                                                     setIsBookingOpen(true);
@@ -443,9 +554,6 @@ const ServicesPage = () => {
                                     </div>
                                 ) : (
                                     <div className="text-center py-20 bg-white rounded-3xl border border-slate-200/80 p-8 shadow-2xs">
-                                        <div className="w-16 h-16 bg-slate-100 rounded-full flex items-center justify-center mx-auto mb-4 text-slate-400">
-                                            <Search className="w-8 h-8" />
-                                        </div>
                                         <h3 className="text-xl font-bold text-slate-800 mb-2">{t.servicesPage.noServicesFound}</h3>
                                         <p className="text-slate-500 max-w-sm mx-auto text-sm">{t.servicesPage.noServicesDesc}</p>
                                     </div>
@@ -456,8 +564,139 @@ const ServicesPage = () => {
                     </Container>
                 </div>
 
+                {/* Help section moved from homepage per Startseite.docx */}
+                <HowItWorks />
                 <CTASection />
             </main>
+
+            {/* Full Detail Modal ("komplette Ansicht") */}
+            <AnimatePresence>
+                {detailService && (
+                    <motion.div
+                        initial={{ opacity: 0 }}
+                        animate={{ opacity: 1 }}
+                        exit={{ opacity: 0 }}
+                        className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4"
+                        onClick={() => setDetailService(null)}
+                    >
+                        <motion.div
+                            initial={{ opacity: 0, scale: 0.96, y: 12 }}
+                            animate={{ opacity: 1, scale: 1, y: 0 }}
+                            exit={{ opacity: 0, scale: 0.96, y: 12 }}
+                            onClick={(e) => e.stopPropagation()}
+                            className="bg-white rounded-3xl max-w-2xl w-full overflow-hidden shadow-2xl border border-slate-100 max-h-[90vh] overflow-y-auto"
+                        >
+                            <div className="relative h-60 bg-slate-100">
+                                <img
+                                    src={detailService.image}
+                                    alt={localizeServiceTitle(detailService.title, language)}
+                                    className="w-full h-full object-cover"
+                                />
+                                <button
+                                    type="button"
+                                    onClick={() => setDetailService(null)}
+                                    className="absolute top-4 right-4 p-2 rounded-full bg-white/95 text-slate-700 hover:bg-white shadow-md cursor-pointer"
+                                >
+                                    <X className="w-5 h-5" />
+                                </button>
+                            </div>
+                            <div className="p-6 sm:p-8 space-y-5">
+                                <div className="flex flex-wrap items-start justify-between gap-4">
+                                    <div>
+                                        <span className="inline-block px-3 py-1 rounded-full bg-primary/10 text-primary text-[11px] font-bold uppercase tracking-wider mb-2">
+                                            {localizeServiceCategory(detailService.category, language)}
+                                        </span>
+                                        <h2 className="text-2xl font-black text-slate-900">
+                                            {localizeServiceTitle(detailService.title, language)}
+                                        </h2>
+                                    </div>
+                                    <div className="text-right">
+                                        <p className="text-xs font-bold text-slate-400">{isDe ? "Stundensatz" : "Hourly Rate"}</p>
+                                        <p className="text-2xl font-black text-primary">
+                                            CHF {detailService.priceCHF} / {isDe ? "Std." : "hr"}
+                                        </p>
+                                    </div>
+                                </div>
+
+                                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 p-4 rounded-2xl bg-slate-50 border border-slate-100 text-xs">
+                                    <div className="flex items-center gap-2">
+                                        <User className="w-4 h-4 text-primary shrink-0" />
+                                        <div>
+                                            <p className="font-bold text-slate-900">
+                                                {localizeServiceTitle(detailService.providerName || "Verified Service Partner", language)}
+                                            </p>
+                                            {typeof detailService.rating === "number" && detailService.rating > 0 ? (
+                                                <p className="text-slate-500 flex items-center gap-1">
+                                                    <Star className="w-3 h-3 text-amber-400 fill-amber-400" />
+                                                    {detailService.rating.toFixed(1)}
+                                                    {typeof detailService.reviewsCount === "number" && detailService.reviewsCount > 0
+                                                        ? ` (${detailService.reviewsCount} ${isDe ? "Bewertungen" : "reviews"})`
+                                                        : ""}
+                                                </p>
+                                            ) : (
+                                                <p className="text-slate-400">{isDe ? "Noch keine Bewertungen" : "No reviews yet"}</p>
+                                            )}
+                                        </div>
+                                    </div>
+                                    {detailService.location && (
+                                        <div className="flex items-center gap-2">
+                                            <MapPin className="w-4 h-4 text-primary shrink-0" />
+                                            <div>
+                                                <p className="font-bold text-slate-900">{detailService.location}</p>
+                                                {detailService.radiusKm ? (
+                                                    <p className="text-slate-500">Radius: {detailService.radiusKm} km</p>
+                                                ) : null}
+                                            </div>
+                                        </div>
+                                    )}
+                                    {detailService.availability && (
+                                        <div className="flex items-center gap-2">
+                                            <Clock className="w-4 h-4 text-primary shrink-0" />
+                                            <div>
+                                                <p className="font-bold text-slate-900">{isDe ? "Verfügbarkeit" : "Availability"}</p>
+                                                <p className="text-slate-500">{detailService.availability}</p>
+                                            </div>
+                                        </div>
+                                    )}
+                                </div>
+
+                                <div>
+                                    <h3 className="text-sm font-black text-slate-900 mb-2">
+                                        {isDe ? "Beschreibung der Dienstleistung" : "Service Description"}
+                                    </h3>
+                                    <p className="text-sm text-slate-600 leading-relaxed whitespace-pre-line">
+                                        {detailService.description || (isDe
+                                            ? "Professionelle und zuverlässige Ausführung direkt vor Ort. Alle Details können nach Annahme im Chat geklärt werden."
+                                            : "Professional and reliable on-site execution. All details can be coordinated in chat upon acceptance.")}
+                                    </p>
+                                </div>
+
+                                <div className="pt-3 border-t border-slate-100 flex items-center justify-end gap-3">
+                                    <button
+                                        type="button"
+                                        onClick={() => setDetailService(null)}
+                                        className="px-5 py-3 rounded-xl border border-slate-200 text-sm font-bold text-slate-600 hover:bg-slate-50 cursor-pointer"
+                                    >
+                                        {isDe ? "Schliessen" : "Close"}
+                                    </button>
+                                    <button
+                                        type="button"
+                                        onClick={() => {
+                                            const chosen = detailService;
+                                            setDetailService(null);
+                                            setBookingService(chosen);
+                                            setIsBookingOpen(true);
+                                        }}
+                                        className="px-6 py-3 rounded-xl bg-primary hover:bg-primary/90 text-white text-sm font-bold shadow-md shadow-primary/20 cursor-pointer"
+                                    >
+                                        {isDe ? "Dienstleistung anfragen" : "Request Service"}
+                                    </button>
+                                </div>
+                            </div>
+                        </motion.div>
+                    </motion.div>
+                )}
+            </AnimatePresence>
 
             {bookingService && (
                 <BookServiceModal

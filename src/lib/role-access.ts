@@ -1,25 +1,14 @@
 import type { UserRole } from "@/store/auth-store";
 
+/** Default landing after login — customer profile is the home for multi-role accounts. */
 export const roleHome: Record<UserRole, string> = {
   customer: "/myprofile_customer",
-  seller: "/seller/products",
-  provider: "/myprofile_provider",
+  seller: "/myprofile_customer",
+  provider: "/myprofile_customer",
 };
 
-const roleRoutes: { prefix: string; roles: UserRole[] }[] = [
-  { prefix: "/myprofile_customer", roles: ["customer"] },
-  { prefix: "/my_bookings_customer", roles: ["customer"] },
-  { prefix: "/settings_customer", roles: ["customer", "seller"] },
-  { prefix: "/seller", roles: ["seller"] },
-  { prefix: "/myprofile_provider", roles: ["provider"] },
-  { prefix: "/manage_services", roles: ["provider"] },
-  { prefix: "/booking-requests", roles: ["provider"] },
-  { prefix: "/settings_provider", roles: ["provider"] },
-];
-
-export const canAccessRoleRoute = (role: UserRole, pathname: string) => {
-  const rule = roleRoutes.find(
-    (item) => pathname === item.prefix || pathname.startsWith(`${item.prefix}/`),
-  );
-  return !rule || rule.roles.includes(role);
-};
+/**
+ * One Odaboo account can use customer, provider, and seller surfaces.
+ * Route locks by signup role are disabled; verification still gates sell/publish actions.
+ */
+export const canAccessRoleRoute = (_role: UserRole, _pathname: string) => true;

@@ -6,14 +6,14 @@ import {
   Send,
   ShieldCheck,
   CheckCircle2,
-  DollarSign,
-  MessageSquare,
-  ArrowRight,
+  Clock,
   Info,
-  Clock
+  ShoppingBag,
 } from "lucide-react";
 import { MarketplaceProduct } from "@/data/aiMarketplaceData";
 import { useTranslation } from "@/context/LanguageContext";
+
+const MAX_OFFERS_PER_ITEM = 2;
 
 interface ProductAIChatModalProps {
   product: MarketplaceProduct;
@@ -21,278 +21,225 @@ interface ProductAIChatModalProps {
   onProceedToCheckout?: (negotiatedPrice?: number) => void;
 }
 
+const getStoredOfferCount = (productId: string) => {
+  if (typeof window === "undefined") return 0;
+  try {
+    return Number(localStorage.getItem(`odaboo_offer_count_${productId}`) || "0") || 0;
+  } catch {
+    return 0;
+  }
+};
+
 export function ProductAIChatModal({
   product,
   onClose,
-  onProceedToCheckout
+  onProceedToCheckout,
 }: ProductAIChatModalProps) {
   const { language } = useTranslation();
   const isDe = language === "DE";
 
-  const floor = product.chatGptRules?.lowestAcceptablePrice || product.minNegotiablePrice || Math.round(product.price * 0.85);
+  const [offerCount, setOfferCount] = useState<number>(() => getStoredOfferCount(product.id));
   const [offerAmount, setOfferAmount] = useState<number>(Math.round(product.price * 0.9));
   const [message, setMessage] = useState("");
-  const [status, setStatus] = useState<"idle" | "submitting" | "accepted" | "counter">("idle");
-  const [counterPrice, setCounterPrice] = useState<number>(product.price);
+  const [submitted, setSubmitted] = useState(false);
 
-  const handleQuickPercent = (percent: number) => {
-    const discounted = Math.round(product.price * (1 - percent / 100));
-    setOfferAmount(discounted);
-  };
+  const remainingOffers = Math.max(0, MAX_OFFERS_PER_ITEM - offerCount);
+  const limitReached = remainingOffers <= 0;
 
   const handleSubmitOffer = (e: React.FormEvent) => {
     e.preventDefault();
-    setStatus("submitting");
+    if (limitReached) return;
 
-    setTimeout(() => {
-      if (offerAmount >= floor) {
-        setStatus("accepted");
-        // Record log to storage
-        try {
-          const storedLogs = localStorage.getItem("odaboo_chatgpt_logs");
-          const logs = storedLogs ? JSON.parse(storedLogs) : [];
-          logs.unshift({
-            id: `OFFER-${Date.now().toString().slice(-4)}`,
-            productId: product.id,
-            productName: product.name,
-            buyerName: "Verified Buyer",
-            sellerName: product.sellerName,
-            initialPrice: product.price,
-            buyerOffer: offerAmount,
-            finalPrice: offerAmount,
-            status: "Accepted",
-            timestamp: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
-            date: new Date().toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }),
-            conversationSnippet: message || "Offer accepted automatically based on seller acceptable threshold."
-          });
-          localStorage.setItem("odaboo_chatgpt_logs", JSON.stringify(logs));
-          window.dispatchEvent(new Event("storage"));
-        } catch (err) {
-          console.error(err);
-        }
-      } else {
-        const counter = Math.round(floor + (product.price - floor) * 0.4);
-        setCounterPrice(counter);
-        setStatus("counter");
-      }
-    }, 500);
-  };
-
-  const handleAcceptCounter = () => {
+    const nextCount = offerCount + 1;
+    setOfferCount(nextCount);
+    setSubmitted(true);
     try {
+      localStorage.setItem(`odaboo_offer_count_${product.id}`, String(nextCount));
       const storedLogs = localStorage.getItem("odaboo_chatgpt_logs");
       const logs = storedLogs ? JSON.parse(storedLogs) : [];
       logs.unshift({
         id: `OFFER-${Date.now().toString().slice(-4)}`,
         productId: product.id,
         productName: product.name,
-        buyerName: "Verified Buyer",
+        buyerName: isDe ? "Verifizierter Käufer" : "Verified Buyer",
         sellerName: product.sellerName,
         initialPrice: product.price,
         buyerOffer: offerAmount,
-        finalPrice: counterPrice,
-        status: "Accepted",
+        finalPrice: offerAmount,
+        status: "Pending Seller Approval",
         timestamp: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
-        date: new Date().toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }),
-        conversationSnippet: `Buyer accepted counter-offer of $${counterPrice}.`
+        date: new Date().toLocaleDateString(isDe ? "de-CH" : "en-US", {
+          month: "short",
+          day: "numeric",
+          year: "numeric",
+        }),
+        conversationSnippet:
+          message.trim() ||
+          (isDe
+            ? "Gegenangebot gesendet — wartet auf manuelle Zusage des Verkäufers."
+            : "Counter-offer submitted — awaiting manual seller approval."),
       });
       localStorage.setItem("odaboo_chatgpt_logs", JSON.stringify(logs));
       window.dispatchEvent(new Event("storage"));
-    } catch (err) {
-      console.error(err);
-    }
-    onProceedToCheckout?.(counterPrice);
+    } catch {}
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 backdrop-blur-xs p-4 sm:p-6 animate-in fade-in duration-200">
-      <div className="bg-white rounded-3xl w-full max-w-lg shadow-2xl border border-slate-200 overflow-hidden flex flex-col max-h-[90vh]">
-        {/* Header */}
-        <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between bg-slate-50/70">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-primary/10 flex items-center justify-center text-primary font-bold">
-              <DollarSign className="w-5 h-5" />
-            </div>
-            <div>
-              <h2 className="font-bold text-base text-slate-900">
-                {isDe ? "Preisangebot an Verkäufer" : "Make an Offer to Seller"}
-              </h2>
-              <p className="text-xs text-slate-500">
-                {isDe ? "Angebot (noch nicht verbindlich server-seitig)" : "Offer preview (not yet server-verified)"}
-              </p>
-            </div>
+    <div
+      className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4"
+      onClick={onClose}
+    >
+      <div
+        onClick={(e) => e.stopPropagation()}
+        className="bg-white rounded-3xl max-w-md w-full overflow-hidden shadow-2xl border border-slate-100"
+      >
+        <div className="p-6 border-b border-slate-100 flex items-center justify-between bg-slate-50/70">
+          <div>
+            <h3 className="text-lg font-black text-slate-900">
+              {isDe ? "Gegenangebot senden" : "Send Counter-Offer"}
+            </h3>
+            <p className="text-xs text-slate-500 font-medium line-clamp-1">{product.name}</p>
           </div>
           <button
+            type="button"
             onClick={onClose}
-            className="w-8 h-8 rounded-full hover:bg-slate-200/70 text-slate-400 hover:text-slate-700 flex items-center justify-center transition-colors cursor-pointer"
+            className="p-2 rounded-xl hover:bg-slate-200/60 text-slate-500 cursor-pointer"
           >
             <X className="w-5 h-5" />
           </button>
         </div>
 
-        {/* Product Snapshot */}
-        <div className="p-6 border-b border-slate-100 flex items-center gap-4 bg-white">
-          <div className="relative w-16 h-16 rounded-xl overflow-hidden bg-slate-100 shrink-0 border border-slate-200">
-            <img
-              src={product.image}
-              alt={product.name}
-              className="h-full w-full object-cover"
-            />
-          </div>
-          <div className="flex-1 min-w-0">
-            <div className="flex items-center gap-1.5 text-xs text-slate-500 mb-0.5">
-              <ShieldCheck className="w-3.5 h-3.5 text-emerald-600" />
-              <span>{product.sellerName}</span>
+        <div className="p-6 space-y-5">
+          {/* Price & Rules Box */}
+          <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200/80 space-y-2">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-bold text-slate-500">
+                {isDe ? "Gewünschter Verkaufspreis" : "Listed Price"}
+              </span>
+              <span className="text-lg font-black text-slate-900">CHF {product.price}</span>
             </div>
-            <h3 className="font-bold text-sm text-slate-900 truncate">
-              {product.name}
-            </h3>
-            <div className="flex items-baseline gap-2 mt-1">
-              <span className="text-xs text-slate-400">{isDe ? "Listenpreis:" : "Asking Price:"}</span>
-              <span className="text-base font-extrabold text-slate-900">CHF {product.price}</span>
+            <div className="flex items-start gap-2 text-[11px] text-slate-500 pt-2 border-t border-slate-200/70">
+              <Info className="w-3.5 h-3.5 text-primary shrink-0 mt-0.5" />
+              <span>
+                {isDe
+                  ? `Keine automatische Annahme: Der Verkäufer entscheidet manuell. Bis zur Zusage kann der Artikel zum Sofortpreis gekauft werden. (${remainingOffers} von ${MAX_OFFERS_PER_ITEM} Gegenangeboten übrig)`
+                  : `No automatic acceptance: seller reviews manually. Item stays available for instant purchase until accepted. (${remainingOffers} of ${MAX_OFFERS_PER_ITEM} counter-offers remaining)`}
+              </span>
             </div>
           </div>
-        </div>
 
-        {/* Modal Body */}
-        <div className="p-6 flex-1 overflow-y-auto space-y-6">
-          {status === "accepted" ? (
-            <div className="text-center py-6 space-y-4">
-              <div className="w-16 h-16 bg-emerald-100 text-emerald-600 rounded-full flex items-center justify-center mx-auto shadow-sm">
-                <CheckCircle2 className="w-8 h-8" />
+          {submitted ? (
+            <div className="text-center py-4 space-y-3">
+              <div className="w-12 h-12 rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center mx-auto">
+                <CheckCircle2 className="w-6 h-6" />
               </div>
-              <div>
-                <h4 className="text-xl font-black text-slate-900">
-                  {isDe ? "Angebot Akzeptiert!" : "Offer Accepted!"}
-                </h4>
-                <p className="text-sm text-slate-600 mt-1">
+              <h4 className="text-base font-black text-slate-900">
+                {isDe ? "Gegenangebot übermittelt" : "Counter-Offer Sent"}
+              </h4>
+              <p className="text-xs text-slate-600 leading-relaxed">
+                {isDe
+                  ? `Ihr Gegenangebot über CHF ${offerAmount} wurde an ${product.sellerName} gesendet und wartet auf manuelle Zusage.`
+                  : `Your counter-offer of CHF ${offerAmount} was sent to ${product.sellerName} and awaits manual seller approval.`}
+              </p>
+              <div className="flex items-center justify-center gap-2 text-[11px] font-bold text-amber-700 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2">
+                <Clock className="w-3.5 h-3.5" />
+                <span>
                   {isDe
-                    ? `Der Verkäufer akzeptiert Ihr Angebot von CHF ${offerAmount}. Sie können nun zur sicheren Kasse gehen.`
-                    : `The seller agrees to your offer of CHF ${offerAmount}. Proceed to secure checkout now.`}
-                </p>
+                    ? `Verbleibende Gegenangebote für diesen Artikel: ${remainingOffers}`
+                    : `Remaining counter-offers for this item: ${remainingOffers}`}
+                </span>
               </div>
-
-              <button
-                type="button"
-                onClick={() => onProceedToCheckout?.(offerAmount)}
-                className="w-full py-3.5 px-6 rounded-xl bg-primary hover:bg-primary-hover text-white font-bold text-sm transition-all shadow-md shadow-primary/25 flex items-center justify-center gap-2 cursor-pointer"
-              >
-                <span>{isDe ? `Jetzt für CHF ${offerAmount} kaufen` : `Checkout Now for CHF ${offerAmount}`}</span>
-                <ArrowRight className="w-4 h-4" />
-              </button>
+              <div className="pt-2 flex flex-col gap-2">
+                {onProceedToCheckout && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onClose();
+                      onProceedToCheckout(product.price);
+                    }}
+                    className="w-full py-3 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold inline-flex items-center justify-center gap-2 cursor-pointer"
+                  >
+                    <ShoppingBag className="w-4 h-4" />
+                    <span>
+                      {isDe
+                        ? `Direkt zum Sofortpreis kaufen (CHF ${product.price})`
+                        : `Buy now at listed price (CHF ${product.price})`}
+                    </span>
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={onClose}
+                  className="w-full py-2.5 rounded-xl border border-slate-200 text-xs font-bold text-slate-600 hover:bg-slate-50 cursor-pointer"
+                >
+                  {isDe ? "Schliessen" : "Close"}
+                </button>
+              </div>
             </div>
-          ) : status === "counter" ? (
+          ) : limitReached ? (
             <div className="text-center py-4 space-y-4">
-              <div className="w-12 h-12 bg-amber-100 text-amber-600 rounded-full flex items-center justify-center mx-auto">
-                <Clock className="w-6 h-6" />
-              </div>
-              <div>
-                <h4 className="text-lg font-bold text-slate-900">
-                  {isDe ? "Gegenangebot des Verkäufers" : "Seller Counter-Offer"}
-                </h4>
-                <p className="text-xs text-slate-600 mt-1 max-w-sm mx-auto">
+              <p className="text-sm font-bold text-red-600">
+                {isDe
+                  ? "Maximal 2 Gegenangebote pro Artikel erreicht."
+                  : "Maximum of 2 counter-offers per item reached."}
+              </p>
+              {onProceedToCheckout && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    onClose();
+                    onProceedToCheckout(product.price);
+                  }}
+                  className="w-full py-3 rounded-xl bg-primary hover:bg-primary/90 text-white text-sm font-bold cursor-pointer"
+                >
                   {isDe
-                    ? `Ihr Angebot lag unter dem Mindestlimit. Der Verkäufer schlägt CHF ${counterPrice} vor.`
-                    : `Your offer was slightly below margin. The seller proposed a counter-offer of CHF ${counterPrice}.`}
-                </p>
-              </div>
-
-              <div className="flex gap-3 pt-2">
-                <button
-                  type="button"
-                  onClick={() => setStatus("idle")}
-                  className="flex-1 py-3 rounded-xl border border-slate-200 text-slate-700 hover:bg-slate-50 font-semibold text-xs cursor-pointer"
-                >
-                  {isDe ? "Angebot anpassen" : "Adjust Offer"}
+                    ? `Zum Sofortpreis kaufen (CHF ${product.price})`
+                    : `Buy at listed price (CHF ${product.price})`}
                 </button>
-                <button
-                  type="button"
-                  onClick={handleAcceptCounter}
-                  className="flex-1 py-3 rounded-xl bg-primary hover:bg-primary-hover text-white font-bold text-xs cursor-pointer shadow-xs shadow-primary/20"
-                >
-                  {isDe ? `CHF ${counterPrice} Akzeptieren` : `Accept CHF ${counterPrice}`}
-                </button>
-              </div>
+              )}
             </div>
           ) : (
-            <form onSubmit={handleSubmitOffer} className="space-y-5">
-              {/* Offer input */}
+            <form onSubmit={handleSubmitOffer} className="space-y-4">
               <div>
-                <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-2">
-                  {isDe ? "Ihr Preisangebot (CHF)" : "Your Offer Amount (CHF)"}
+                <label className="block text-xs font-bold text-slate-700 mb-1.5">
+                  {isDe ? "Ihr Preisvorschlag (CHF)" : "Your Offer (CHF)"}
                 </label>
-                <div className="relative">
-                  <span className="absolute left-4 top-3.5 text-slate-400 font-bold text-xs">CHF</span>
-                  <input
-                    type="number"
-                    required
-                    min="1"
-                    max={product.price}
-                    value={offerAmount}
-                    onChange={(e) => setOfferAmount(Number(e.target.value))}
-                    className="w-full pl-14 pr-4 py-3 rounded-xl bg-slate-50 border border-slate-200 text-slate-900 font-black text-xl focus:bg-white focus:ring-2 focus:ring-primary/20 focus:outline-hidden"
-                  />
-                </div>
-
-                {/* Quick discount chips */}
-                <div className="flex items-center gap-2 mt-3">
-                  <span className="text-[11px] text-slate-400 font-medium">
-                    {isDe ? "Schnellauswahl:" : "Quick:"}
-                  </span>
-                  {[5, 10, 15, 20].map((pct) => (
-                    <button
-                      key={pct}
-                      type="button"
-                      onClick={() => handleQuickPercent(pct)}
-                      className="px-2.5 py-1 rounded-lg border border-slate-200 bg-slate-50 hover:bg-primary/10 hover:border-primary/30 hover:text-primary text-[11px] font-bold text-slate-600 transition-colors cursor-pointer"
-                    >
-                      -{pct}%
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              {/* Message to seller */}
-              <div>
-                <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-2">
-                  {isDe ? "Nachricht an den Verkäufer (Optional)" : "Note to Seller (Optional)"}
-                </label>
-                <textarea
-                  rows={3}
-                  value={message}
-                  onChange={(e) => setMessage(e.target.value)}
-                  placeholder={
-                    isDe
-                      ? "z.B. Ich kann den Artikel heute abholen oder sofort bezahlen..."
-                      : "e.g., I am ready to pay immediately with express shipping..."
-                  }
-                  className="w-full p-3.5 rounded-xl bg-slate-50 border border-slate-200 text-slate-800 text-xs focus:bg-white focus:ring-2 focus:ring-primary/20 focus:outline-hidden resize-none"
+                <input
+                  type="number"
+                  min={1}
+                  max={product.price}
+                  required
+                  value={offerAmount}
+                  onChange={(e) => setOfferAmount(Number(e.target.value))}
+                  className="w-full px-4 py-3 rounded-xl border border-slate-200 text-base font-black text-slate-900 focus:outline-none focus:ring-2 focus:ring-primary/20"
                 />
               </div>
 
-              {/* Trust disclaimer */}
-              <div className="p-3 rounded-xl bg-slate-50 border border-slate-100 flex items-center gap-2.5 text-[11px] text-slate-500">
-                <ShieldCheck className="w-4 h-4 text-emerald-600 shrink-0" />
-                <span>
-                  {isDe
-                    ? "Treuhand-Schutz: Geld wird erst nach Erhalt der Ware freigegeben."
-                    : "Escrow Protection: Funds held securely until item is verified."}
-                </span>
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1.5">
+                  {isDe ? "Nachricht an Verkäufer (optional)" : "Message to seller (optional)"}
+                </label>
+                <textarea
+                  rows={2}
+                  value={message}
+                  onChange={(e) => setMessage(e.target.value)}
+                  placeholder={isDe ? "z.B. Kann heute abholen..." : "e.g. Can pick up today..."}
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs resize-none focus:outline-none focus:ring-2 focus:ring-primary/20"
+                />
               </div>
 
-              {/* Submit Button */}
               <button
                 type="submit"
-                disabled={status === "submitting"}
-                className="w-full py-3.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-sm transition-all shadow-md flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
+                className="w-full py-3.5 rounded-xl bg-primary hover:bg-primary/90 text-white text-sm font-bold inline-flex items-center justify-center gap-2 cursor-pointer shadow-md shadow-primary/20"
               >
-                <Send className="w-4 h-4 text-primary" />
-                <span>
-                  {status === "submitting"
-                    ? isDe ? "Wird gesendet..." : "Submitting..."
-                    : isDe ? "Angebot verbindlich senden" : "Submit Binding Offer"}
-                </span>
+                <Send className="w-4 h-4" />
+                <span>{isDe ? "Gegenangebot senden" : "Send Counter-Offer"}</span>
               </button>
+
+              <p className="text-[11px] text-slate-400 text-center flex items-center justify-center gap-1.5">
+                <ShieldCheck className="w-3.5 h-3.5 text-emerald-500" />
+                {isDe ? "3% Marktplatz-Gebühr bei erfolgreichem Kauf" : "3% marketplace fee on completed purchase"}
+              </p>
             </form>
           )}
         </div>

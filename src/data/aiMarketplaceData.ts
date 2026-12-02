@@ -42,6 +42,7 @@ export interface MarketplaceProduct {
   sellerRating: number;
   sellerType: "Individual" | "Verified Vendor";
   status: "Available" | "Sold" | "UnderReview";
+  deliveryType?: "BOTH" | "PICKUP" | "SHIPPING";
   complianceApproved: boolean;
   createdAt: string;
   chatGptRules: ChatGptPresetRules;

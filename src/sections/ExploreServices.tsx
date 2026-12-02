@@ -10,6 +10,7 @@ import { SectionTitle } from "@/components/SectionTitle";
 import { PrimaryButton } from "@/components/PrimaryButton";
 import { useTranslation } from "@/context/LanguageContext";
 import { apiRequest } from "@/lib/api";
+import { localizeServiceCategory, localizeServiceTitle } from "@/lib/localize";
 
 type FeaturedService = {
   _id: string;
@@ -93,10 +94,10 @@ export const ExploreServices = () => {
                   transition={{ delay: 0.5 }}
                   className="inline-block px-4 py-1.5 bg-[#17b9c1] text-white text-[10px] font-black uppercase tracking-[0.2em] rounded-full mb-4 shadow-lg shadow-[#17b9c1]/20"
                 >
-                  {main.category}
+                  {localizeServiceCategory(main.category, language)}
                 </motion.span>
-                <h3 className="text-4xl font-black text-white mb-3 tracking-tight">{main.providerName || main.title}</h3>
-                <p className="mb-4 text-sm font-bold text-slate-200">{main.role || main.title}</p>
+                <h3 className="text-4xl font-black text-white mb-3 tracking-tight">{main.providerName || localizeServiceTitle(main.title, language)}</h3>
+                <p className="mb-4 text-sm font-bold text-slate-200">{localizeServiceTitle(main.role || main.title, language)}</p>
                 <div className="flex items-center gap-3 mb-8">
                   <div className="flex -space-x-2">
                     {faces.map((person) => (
@@ -129,7 +130,7 @@ export const ExploreServices = () => {
               )}
               <div className="absolute inset-0 bg-gradient-to-t from-slate-950/90 via-slate-900/20 to-transparent transition-opacity duration-500 group-hover:opacity-90" />
               <div className="absolute bottom-0 left-0 p-8 transform transition-transform duration-500 group-hover:-translate-y-2">
-                <h3 className="text-2xl font-black text-white mb-2 tracking-tight">{second.role || second.title}</h3>
+                <h3 className="text-2xl font-black text-white mb-2 tracking-tight">{localizeServiceTitle(second.role || second.title, language)}</h3>
                 <div className="flex items-center gap-2">
                   <span className="w-2 h-2 rounded-full bg-[#17b9c1] animate-pulse" />
                   <p className="text-slate-300 text-xs font-bold uppercase tracking-widest">{providerCount(second)} {t.exploreServices.prosActive}</p>
@@ -155,7 +156,7 @@ export const ExploreServices = () => {
               )}
               <div className="absolute inset-0 bg-gradient-to-t from-slate-950/90 via-slate-900/20 to-transparent" />
               <div className="absolute bottom-0 left-0 p-8 transform transition-transform duration-500 group-hover:-translate-y-2">
-                <h3 className="text-xl font-black text-white mb-1 tracking-tight">{third.role || third.title}</h3>
+                <h3 className="text-xl font-black text-white mb-1 tracking-tight">{localizeServiceTitle(third.role || third.title, language)}</h3>
                 <p className="text-slate-400 text-[10px] font-black uppercase tracking-widest">{providerCount(third)} {t.exploreServices.activeProviders}</p>
               </div>
             </motion.div>
@@ -178,7 +179,7 @@ export const ExploreServices = () => {
               )}
               <div className="absolute inset-0 bg-gradient-to-t from-slate-950/90 via-slate-900/20 to-transparent" />
               <div className="absolute bottom-0 left-0 p-8 transform transition-transform duration-500 group-hover:-translate-y-2">
-                <h3 className="text-xl font-black text-white mb-1 tracking-tight">{fourth.role || fourth.title}</h3>
+                <h3 className="text-xl font-black text-white mb-1 tracking-tight">{localizeServiceTitle(fourth.role || fourth.title, language)}</h3>
                 <p className="text-slate-400 text-[10px] font-black uppercase tracking-widest">{providerCount(fourth)} {t.exploreServices.activeProviders}</p>
               </div>
             </motion.div>
