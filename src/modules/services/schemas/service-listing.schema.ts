@@ -16,6 +16,11 @@ export class ServiceListing {
   @Prop() description?: string;
   @Prop() category?: string;
   @Prop() duration?: string;
+  @Prop() location?: string;
+  @Prop({ min: 0 }) radiusKm?: number;
+  @Prop() availability?: string;
+  @Prop({ min: 0, max: 5 }) rating?: number;
+  @Prop({ min: 0 }) reviewsCount?: number;
   @Prop({ type: [String], default: [] }) tags: string[];
   @Prop({ type: MongooseSchema.Types.Decimal128, min: 0 }) price?: Types.Decimal128;
   @Prop({ default: 'USD' }) currency: string;

@@ -27,8 +27,6 @@ lerna-debug.log*
 /.nyc_output
 
 # environment files
-.env
-.env.*
 !.env.example
 
 # misc
@@ -38,7 +36,6 @@ Thumbs.db
 
 # editors
 .idea/
-.vscode/*
 !.vscode/extensions.json
 !.vscode/settings.json
 !.vscode/tasks.json
@@ -52,3 +49,4 @@ temp/
 *.pid
 *.seed
 *.pid.lock
+config.bat

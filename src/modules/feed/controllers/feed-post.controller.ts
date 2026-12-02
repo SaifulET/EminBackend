@@ -32,6 +32,26 @@ export class FeedPostController {
     return this.service.addComment(id, dto, authorization);
   }
 
+  @Post(':id/emergency-offers')
+  addEmergencyOffer(
+    @Param('id', ParseObjectIdPipe) id: string,
+    @Body() dto: RawPayloadDto,
+    @Headers('authorization') authorization?: string,
+  ) {
+    return this.service.addEmergencyOffer(id, dto, authorization);
+  }
+
+  @Patch(':id/emergency-offers/:offerId')
+  respondEmergencyOffer(
+    @Param('id', ParseObjectIdPipe) id: string,
+    @Param('offerId') offerId: string,
+    @Body() dto: RawPayloadDto,
+    @Headers('authorization') authorization?: string,
+  ) {
+    const decision = String(dto.payload?.decision || '').toUpperCase() === 'ACCEPTED' ? 'ACCEPTED' : 'REJECTED';
+    return this.service.respondEmergencyOffer(id, offerId, decision, authorization);
+  }
+
   @Get(':id')
   findOne(@Param('id', ParseObjectIdPipe) id: string) {
     return this.service.findOne(id);

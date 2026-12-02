@@ -320,11 +320,8 @@ export class PayoutService {
   }
 
   private async requirePayee(authorization: string | undefined) {
-    const user = await this.auth.requireUser(authorization);
-    if (user.accountType !== AccountType.PROVIDER && user.accountType !== AccountType.SELLER) {
-      throw new ForbiddenException('Only providers and sellers can add a payout card.');
-    }
-    return user;
+    // One account can act as customer, provider, and seller — payout cards are not role-locked.
+    return this.auth.requireUser(authorization);
   }
 
   private client() {

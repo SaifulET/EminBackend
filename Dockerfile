@@ -23,4 +23,4 @@ COPY --from=build --chown=nestjs:nodejs /app/dist ./dist
 
 USER nestjs
 EXPOSE 4000
-CMD ["node", "dist/src/main.js"]
+CMD ["node", "dist/main.js"]
