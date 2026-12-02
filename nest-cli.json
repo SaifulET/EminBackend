@@ -2,7 +2,7 @@
   "collection": "@nestjs/schematics",
   "sourceRoot": "src",
   "compilerOptions": {
-    "assets": [{ "include": "**/*.png", "outDir": "dist/src" }],
+    "assets": [{ "include": "**/*.png" }],
     "watchAssets": true
   }
 }
