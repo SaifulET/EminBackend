@@ -26,20 +26,42 @@ lerna-debug.log*
 /coverage
 /.nyc_output
 
-# environment files
+# Environment files
 !.env.example
+!**/.env.example
+
+# Build artifacts
+.next/
+dist/
+build/
+coverage/
+out/
 
 # misc
 .DS_Store
 Thumbs.db
-*.pem
 
-# editors
+# Untrusted IDE configurations
 .idea/
-!.vscode/extensions.json
-!.vscode/settings.json
-!.vscode/tasks.json
-!.vscode/launch.json
+
+# Private keys and credentials
+*.pem
+*.key
+*.p12
+*.pfx
+id_rsa
+id_ed25519
+credentials.json
+secrets.json
+
+# Local backups and forensic evidence
+_quarantine_forensics/
+_verified_baseline_backup/
+_pre_push_source_backup/
+_modified_source_backup/
+
+# Logs
+*.log
 
 # temp
 tmp/
